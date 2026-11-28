@@ -5,7 +5,9 @@
 # nothing here works against the public demo, which takes no anonymous writes.
 #
 #   pull request  →  validate the manifest, then ask the instance what applying
-#                    it would change. Nothing is written.
+#                    it would change. A version 1 manifest writes nothing. A
+#                    version 2 manifest uploads the local files it names, even
+#                    on this dry run.
 #   push to main  →  apply it. main is what the catalog is.
 name: GeoLens catalog
 
@@ -59,8 +61,9 @@ jobs:
         run: uvx --from geolens-cli==1.35.0 geolens validate geolens.yaml
 
   # The plan step. --dry-run reaches the instance, matches every entry by key
-  # and reports create/update/skip without writing anything, which is the
-  # answer a reviewer wants to "what does merging this do?". It runs with
+  # and reports create/update/skip without changing the catalog, which is the
+  # answer a reviewer wants to "what does merging this do?". A version 2
+  # manifest still uploads the local files it names first. It runs with
   # GEOLENS_PREVIEW_API_KEY, not the write key. GeoLens has no dry-run-only
   # permission and --dry-run is a POST, so a read_only key cannot preview and
   # any key that can preview can also apply. Give it to a user whose write
