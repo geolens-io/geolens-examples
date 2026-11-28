@@ -66,6 +66,11 @@ Read by the viewer at `frontend/src/pages/PublicViewerPage.tsx`:
 is the trade for a free embed. Enterprise instances can switch it off through the
 branding setting.
 
+From GeoLens 1.35.0, a map framed on another page with `embed=true` asks for
+Ctrl (Cmd on a Mac) plus scroll to zoom, and for two fingers to move it on a
+touchscreen, so it does not capture the host page's scrolling. Opened directly,
+or framed without `embed=true`, the map behaves as before.
+
 ## Using your own map
 
 Make the map public first, or `POST /api/maps/{id}/share/` answers
@@ -94,8 +99,10 @@ the expiry without revoking, send `PATCH /api/maps/{id}/share/`: `expires_in_day
 
 To recover a usable raw value, revoke and re-create. Name the expiry you want on
 that POST (`expires_in_days`): left out, the new link keeps the one the old link
-had, a lapsed one included. Revoking a share token also kills every embed token
-on that map.
+had. Revoking a share token also kills every embed token on that map. From
+GeoLens 1.35.0 an expiry that has already passed is not kept: a plain POST
+replaces a lapsed link, with no revoke needed, and the new link never expires
+unless the POST names an expiry. Before 1.35.0 the new link kept a past expiry too.
 
 ## Public maps vs. private layers
 
@@ -148,7 +155,9 @@ either way, so anyone who has it sees that data.
 With `allowed_origins` set, the shell itself is domain-locked. The edge
 validates the token and emits a per-token `frame-ancestors` policy on the HTML,
 so a site that is not on the list gets blocked by the browser before the app
-boots. An invalid or revoked token fails closed to `frame-ancestors 'none'`.
+boots. An invalid or revoked token fails closed to `frame-ancestors 'none'`. From
+GeoLens 1.35.0, a domain-locked token given more than once in the embed URL, or
+as `ET` in another capitalization, is refused framing.
 
 ### `api_key=`
 

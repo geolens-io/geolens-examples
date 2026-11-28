@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "geolens==1.34.0",
+#     "geolens==1.35.0",
 #     "geopandas==1.1.4",
 # ]
 # ///
@@ -78,8 +78,10 @@ API_KEY = os.environ.get("GEOLENS_API_KEY") or None
 # rather than words. None of these words appears in the title it finds.
 QUERY = "every space rock ever recovered on this planet"
 
-# The filter runs in PostGIS, not here. Plain SQL against the dataset's own
-# columns, which is why the schema step above it is not decoration: mass_kg is
+# The filter runs in PostGIS, not here. It is one filter condition on the
+# dataset's own columns, not SQL; the language is described at
+# https://docs.getgeolens.com/guides/user/exports/#bbox--attribute-filters-at-export-time
+# The schema step above it is not decoration: mass_kg is
 # a column this catalog inferred and named, and you have to read it to write
 # this line. One tonne and up. The same text also parses as CQL2, the grammar
 # the OGC items route takes in its filter= parameter, so both server-side
@@ -170,7 +172,7 @@ def main() -> int:
     print(f"  numberMatched       {matched:>10,}   items route, filter= as CQL2")
     print(
         f"  downloaded          {len(gdf):>10,}   of {total:,} features"
-        f", {len(export.content) / 1024:.1f} KB   export route, where= as SQL"
+        f", {len(export.content) / 1024:.1f} KB   export route, where= condition"
     )
     if matched != len(gdf):
         sys.exit(

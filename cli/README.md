@@ -34,6 +34,10 @@ a URI the server can already reach. A scheme-less path in a manifest is resolved
 *server's* staging directory, not yours, and the CLI warns when it sees one, on stderr and only outside
 `--json` mode. `geolens publish <file>` is the command that actually uploads a local file; see
 [Publish a single file](https://docs.getgeolens.com/guides/cli/#publish-a-single-file).
+This describes a version 1 manifest, which every example here uses. From GeoLens 1.35.0 a
+version 2 manifest (still a preview) also uploads the local files it names, and
+`apply --dry-run` uploads them too before it asks for the preview, so "writes nothing" below
+is a version 1 promise.
 
 ## The three commands
 
@@ -43,7 +47,7 @@ nothing to install and no virtualenv to keep.
 ### `validate`: offline, no instance, no credential
 
 ```bash
-uvx --from geolens-cli==1.34.0 geolens validate cli/geolens.yaml
+uvx --from geolens-cli==1.35.0 geolens validate cli/geolens.yaml
 # Manifest valid: cli/geolens.yaml
 ```
 
@@ -56,7 +60,7 @@ path, which is what an editor wants for completion.
 ### `apply --dry-run`: reaches an instance, writes nothing
 
 ```bash
-uvx --from geolens-cli==1.34.0 geolens --json apply --dry-run cli/geolens.yaml
+uvx --from geolens-cli==1.35.0 geolens --json apply --dry-run cli/geolens.yaml
 ```
 
 The instance matches each entry to an existing dataset by `key`, fingerprints the rest, and answers
@@ -74,7 +78,7 @@ the apply can disagree.
 ### `apply`: the write
 
 ```bash
-uvx --from geolens-cli==1.34.0 geolens --json apply cli/geolens.yaml
+uvx --from geolens-cli==1.35.0 geolens --json apply cli/geolens.yaml
 ```
 
 Same request without `dry_run`. Applying an unchanged entry skips rather than re-importing, so this
@@ -113,7 +117,7 @@ There is no `GEOLENS_API_KEY`. If an API key is what you have, the CLI takes one
 storage:
 
 ```bash
-echo "$GEOLENS_API_KEY" | uvx --from geolens-cli==1.34.0 geolens login \
+echo "$GEOLENS_API_KEY" | uvx --from geolens-cli==1.35.0 geolens login \
   https://geolens.example.com --api-key - --no-keyring
 ```
 
@@ -130,7 +134,7 @@ here cannot. Applying a manifest is a write, writes need a credential, and the d
 
 ```bash
 GEOLENS_INSTANCE=https://demo.getgeolens.com \
-  uvx --from geolens-cli==1.34.0 geolens apply --dry-run cli/geolens.yaml
+  uvx --from geolens-cli==1.35.0 geolens apply --dry-run cli/geolens.yaml
 # Error: Manifest apply request failed (401): Could not validate credentials
 ```
 
