@@ -146,7 +146,7 @@ Reading https://demo.getgeolens.com ...
 
   filter              mass_kg > 1000   (evaluated in PostGIS, both lanes)
   numberMatched               51   items route, filter= as CQL2
-  downloaded                  51   of 32,186 features, 11.1 KB   export route, where= as SQL
+  downloaded                  51   of 32,186 features, 11.1 KB   export route, where= condition
 
   heaviest recoveries
       tonnes  year  name                      class
@@ -178,8 +178,10 @@ names and types. `semantic_role` is the profiler's read on what each column is f
 numbers to be in. Reading that is what tells you the filter should be on `mass_kg`,
 and that the values are kilograms rather than grams.
 
-**The filter runs in PostGIS, on two routes.** `where="mass_kg > 1000"` is SQL
-against the dataset's own columns, evaluated server-side by the export route. The
+**The filter runs in PostGIS, on two routes.** `where="mass_kg > 1000"` is one
+filter condition on the dataset's own columns, evaluated server-side by the export route
+(from GeoLens 1.35.0 it takes one condition in a stated filter language, not SQL; see
+[Bbox + attribute filters at export time](https://docs.getgeolens.com/guides/user/exports/#bbox--attribute-filters-at-export-time)). The
 51 rows that match arrive as 11 KB; the same export without the filter is 6.7 MB
 and 32,186 rows. Pulling a whole dataset down to throw most of it away is the
 usual way this goes wrong, and one argument avoids it. From GeoLens 1.16.0 the

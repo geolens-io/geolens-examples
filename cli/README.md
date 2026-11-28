@@ -34,6 +34,8 @@ a URI the server can already reach. A scheme-less path in a manifest is resolved
 *server's* staging directory, not yours, and the CLI warns when it sees one, on stderr and only outside
 `--json` mode. `geolens publish <file>` is the command that actually uploads a local file; see
 [Publish a single file](https://docs.getgeolens.com/guides/cli/#publish-a-single-file).
+This describes a version 1 manifest, which every example here uses. From GeoLens 1.35.0 a
+version 2 manifest (still a preview) also uploads the local files it names.
 
 ## The three commands
 
