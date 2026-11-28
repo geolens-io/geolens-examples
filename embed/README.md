@@ -66,9 +66,10 @@ Read by the viewer at `frontend/src/pages/PublicViewerPage.tsx`:
 is the trade for a free embed. Enterprise instances can switch it off through the
 branding setting.
 
-From GeoLens 1.35.0, a map framed on another page asks for Ctrl (Cmd on a Mac)
-plus scroll, or two fingers, to zoom, so it does not capture the host page's
-scrolling. Opened directly, an embed behaves as before.
+From GeoLens 1.35.0, a map framed on another page with `embed=true` asks for
+Ctrl (Cmd on a Mac) plus scroll to zoom, and for two fingers to move it on a
+touchscreen, so it does not capture the host page's scrolling. Opened directly,
+or framed without `embed=true`, the map behaves as before.
 
 ## Using your own map
 
@@ -98,9 +99,10 @@ the expiry without revoking, send `PATCH /api/maps/{id}/share/`: `expires_in_day
 
 To recover a usable raw value, revoke and re-create. Name the expiry you want on
 that POST (`expires_in_days`): left out, the new link keeps the one the old link
-had, a lapsed one included. Revoking a share token also kills every embed token
-on that map. From GeoLens 1.35.0 a lapsed link needs no revoke: a plain POST
-replaces it with a new link that never expires, or with the expiry the POST names.
+had. Revoking a share token also kills every embed token on that map. From
+GeoLens 1.35.0 an expiry that has already passed is not kept: a plain POST
+replaces a lapsed link, with no revoke needed, and the new link never expires
+unless the POST names an expiry. Before 1.35.0 the new link kept a past expiry too.
 
 ## Public maps vs. private layers
 

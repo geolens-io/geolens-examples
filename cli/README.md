@@ -35,7 +35,9 @@ a URI the server can already reach. A scheme-less path in a manifest is resolved
 `--json` mode. `geolens publish <file>` is the command that actually uploads a local file; see
 [Publish a single file](https://docs.getgeolens.com/guides/cli/#publish-a-single-file).
 This describes a version 1 manifest, which every example here uses. From GeoLens 1.35.0 a
-version 2 manifest (still a preview) also uploads the local files it names.
+version 2 manifest (still a preview) also uploads the local files it names, and
+`apply --dry-run` uploads them too before it asks for the preview, so "writes nothing" below
+is a version 1 promise.
 
 ## The three commands
 
