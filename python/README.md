@@ -216,8 +216,10 @@ there a private dataset can seem to have vanished when the key is the problem.
 Fetches `/api/datasets/dcat/` and `/api/datasets/geodcat-ap/`, checks that both
 list the same datasets, and prints what a harvester cares about first: how many
 datasets there are, which licences they carry, and which download formats each
-one offers. It uses only the standard library, because a DCAT feed is JSON-LD and
-this reads it as JSON. Use `rdflib` when you need the graph. The feeds are
+one offers. Since GeoLens 1.36.0 a licence is a node with an `rdfs:label` for a
+named licence or an `@id` for a URL, and the script reads either. It uses only
+the standard library, because a DCAT feed is JSON-LD and this reads it as JSON.
+Use `rdflib` when you need the graph. The feeds are
 documented under [catalog feeds](https://docs.getgeolens.com/guides/api/ogc/#dcat-catalog-feeds).
 
 ```
@@ -384,9 +386,9 @@ itself is untested here, since the demo datasets are public and need no key.
 ## Pinned versions
 
 `analyze.py` pins `geopandas==1.1.4`, `httpx==0.28.1`, `matplotlib==3.11.1`,
-the current releases on 2026-08-28; `sdk-catalog.py` pins `geolens==1.35.0`,
+the current releases on 2026-08-28; `sdk-catalog.py` pins `geolens==1.36.0`,
 the current release, and `geopandas==1.1.4`. `sdk-catalog.py` was re-run
-against the live demo (serving 1.35.0) on 2026-11-28.
+against the live demo (serving 1.36.0) on 2026-12-05.
 `requires-python = ">=3.11"` comes from matplotlib 3.11, the strictest
 floor of the set.
 

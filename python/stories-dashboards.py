@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "geolens==1.35.0",
+#     "geolens==1.36.0",
 # ]
 # ///
 """List published stories, read a dashboard, and recompute its numbers.
