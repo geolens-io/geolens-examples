@@ -72,6 +72,14 @@ def text(node) -> str:
     return node.get("@value", "") if isinstance(node, dict) else node or ""
 
 
+def licence_of(d: dict) -> str | None:
+    """A licence is a name node, a URL node or (before 1.36.0) a plain string."""
+    node = d.get("dcterms:license")
+    if isinstance(node, dict):
+        return node.get("rdfs:label") or node.get("@id")
+    return node or None
+
+
 def main() -> int:
     print(f"Reading {BASE_URL} ...")
     dcat = fetch_all("/datasets/dcat/")
@@ -92,7 +100,7 @@ def main() -> int:
     formats: dict[str, int] = {}
     licences: dict[str, int] = {}
     for d in datasets:
-        name = d.get("dcterms:license") or "none stated"
+        name = licence_of(d) or "none stated"
         licences[name] = licences.get(name, 0) + 1
         for fmt in formats_of(d):
             formats[fmt] = formats.get(fmt, 0) + 1
@@ -117,7 +125,7 @@ def main() -> int:
     for d in sorted(datasets, key=lambda d: text(d["dcterms:title"]))[:SAMPLE]:
         dist = ", ".join(formats_of(d))
         print(f"    {text(d['dcterms:title'])[:48]}")
-        print(f"      {d.get('dcterms:license') or 'no licence stated'}")
+        print(f"      {licence_of(d) or 'no licence stated'}")
         print(f"      {dist or 'no distributions'}")
     print("-" * w)
     print()
