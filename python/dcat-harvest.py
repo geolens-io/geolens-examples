@@ -76,7 +76,7 @@ def licence_of(d: dict) -> str | None:
     """A licence is a name node, a URL node or (before 1.36.0) a plain string."""
     node = d.get("dcterms:license")
     if isinstance(node, dict):
-        return node.get("rdfs:label") or node.get("@id")
+        return text(node.get("rdfs:label")) or node.get("@id")
     return node or None
 
 
