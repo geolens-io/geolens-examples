@@ -851,7 +851,9 @@ async function checkClusterZoom(page, scratch, entry) {
   // Start at 7.3. Three clicks cross the cutoff at zoom 5 in either direction.
   await page.emulateMedia({ reducedMotion: "reduce" });
   const zoom = async (direction) => {
-    for (let i = 0; i < 3; i++) await page.locator(`.maplibregl-ctrl-zoom-${direction}`).click();
+    // A runner can pause between separate commands longer than the viewport's
+    // debounce, starting an intermediate fetch that the next click cancels.
+    await page.locator(`.maplibregl-ctrl-zoom-${direction}`).click({ clickCount: 3 });
   };
   const [tile] = await Promise.all([
     page.waitForResponse((res) => {
