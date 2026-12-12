@@ -7,24 +7,19 @@
 # ///
 """Search the GeoLens demo and read a Sentinel-2 window. Run: uv run stac-pixels.py"""
 
+import os
 import re
 import sys
 
-import rasterio
 from pystac_client import Client
 from pystac_client.exceptions import APIError
 from pystac_client.stac_api_io import StacApiIO
-from rasterio.enums import ColorInterp
-from rasterio.errors import RasterioError
-from rasterio.warp import transform
-from rasterio.windows import Window
 
 GEOLENS = "https://demo.getgeolens.com"
 COLLECTION_TITLE = "Human World"
 HARBOR_BBOX = (-74.09, 40.64, -73.99, 40.71)
 LONGITUDE, LATITUDE = -74.045, 40.687  # Just south of Liberty Island.
 SIZE = 64
-RGB = (ColorInterp.red, ColorInterp.green, ColorInterp.blue)
 
 # The demo links both public imagery and COGs whose downloads require a key.
 # Open only Element 84's public Sentinel-2 true-color objects, with unsigned URLs.
@@ -55,21 +50,41 @@ def find_scene():
     raise ValueError(f"No public Sentinel-2 data asset covers the sample point in {COLLECTION_TITLE!r}")
 
 
-def main():
-    item, href = find_scene()
-    print(f"STAC item {item.id} ({item.properties.get('title', COLLECTION_TITLE)})")
-    print(f"Source {href}")
+def read_pixels(href):
+    # GDAL loads its config at import. A header file or saved login can
+    # authenticate even when the asset URL is public and unsigned.
+    keys = [key for key in os.environ if key.startswith("GDAL_HTTP_") or key == "GDAL_CONFIG_FILE"]
+    saved = {key: os.environ.pop(key) for key in keys}
+    try:
+        os.environ["GDAL_CONFIG_FILE"] = os.devnull
+        from rasterio.errors import RasterioError
+
+        try:
+            sample_window(href)
+        except RasterioError as error:
+            raise ValueError(f"Could not read the GeoTIFF: {error}") from error
+    finally:
+        os.environ.pop("GDAL_CONFIG_FILE", None)
+        os.environ.update(saved)
+
+
+def sample_window(href):
+    import rasterio
+    from rasterio.enums import ColorInterp
+    from rasterio.warp import transform
+    from rasterio.windows import Window
+
+    rgb = (ColorInterp.red, ColorInterp.green, ColorInterp.blue)
 
     # GDAL reads GeoTIFF blocks over HTTP ranges and skips sibling-file probes.
     with rasterio.Env(
         GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
         GDAL_HTTP_NETRC="NO",
-        GDAL_HTTP_HEADERS="",
         GDAL_HTTP_CONNECTTIMEOUT="10",
         GDAL_HTTP_TIMEOUT="20",
     ):
         with rasterio.open(href, driver="GTiff") as source:
-            if not source.crs or source.colorinterp[:3] != RGB or source.dtypes[:3] != ("uint8",) * 3:
+            if not source.crs or source.colorinterp[:3] != rgb or source.dtypes[:3] != ("uint8",) * 3:
                 raise ValueError("Expected a georeferenced 8-bit RGB GeoTIFF")
 
             x, y = transform("EPSG:4326", source.crs, [LONGITUDE], [LATITUDE])
@@ -83,7 +98,7 @@ def main():
 
     print(f"{'band':<6} {'valid':>5} {'min':>5} {'max':>5} {'mean':>7}")
     has_variation = False
-    for color, band in zip(RGB, pixels):
+    for color, band in zip(rgb, pixels):
         values = band.compressed()
         if not values.size:
             raise ValueError(f"The harbor window has no valid {color.name} pixels")
@@ -96,6 +111,9 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
-    except (APIError, RasterioError, ValueError) as error:
+        item, href = find_scene()
+        print(f"STAC item {item.id} ({item.properties.get('title', COLLECTION_TITLE)})")
+        print(f"Source {href}")
+        read_pixels(href)
+    except (APIError, OSError, ValueError) as error:
         sys.exit(f"STAC pixel read failed: {error}")

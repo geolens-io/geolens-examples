@@ -175,6 +175,8 @@ jobs:
       - name: Run the stories and dashboards script
         working-directory: python
         run: uv run stories-dashboards.py
+      - name: Check anonymous STAC asset requests offline
+        run: uv run ci/check-stac-anonymous.py
       - name: Read Sentinel-2 pixels over New York Harbor
         run: uv run python/stac-pixels.py
       # Run from the repo root, which is the command the README and the gallery

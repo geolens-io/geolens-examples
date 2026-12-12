@@ -309,7 +309,8 @@ strings and nulls. The chart itself may cover a smaller area.
 `uv run stac-pixels.py` searches the demo's *Human World* collection by
 bounding box with `pystac-client`. It opens the matching item's `data` asset,
 a public Sentinel-2 true-color GeoTIFF from Element 84. The scene and its pixel
-values can change when the demo is reseeded.
+values can change when the demo is reseeded. The script ignores local GDAL
+credentials and HTTP settings for the public read.
 
 Rasterio projects the sample point from longitude and latitude into the CRS
 recorded in the GeoTIFF. It reads a 64×64-pixel window using HTTP byte ranges
