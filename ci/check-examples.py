@@ -73,6 +73,9 @@ class Credentials(unittest.TestCase):
                 ]:
                     self.assertFalse(example(path, url)["API_KEY"])
                 self.assertEqual(example(path, PRIVATE)["API_KEY"], "dummy")
+                for host in ["demo%2egetgeolens.com", "demo\u3002getgeolens.com"]:
+                    with self.subTest(host=host), self.assertRaisesRegex(ValueError, "hostname"):
+                        example(path, f"https://{host}")
 
     def test_foreign_next_link(self):
         fetch = example("python/analyze.py", PRIVATE)["fetch_collection"]
@@ -131,6 +134,46 @@ class Catalog(unittest.TestCase):
             config = {"widgets": [count, chart | excluded]}
             self.assertIsNone(script["count_pair"](script["whole_layer_widgets"](config, layers)))
         self.assertEqual(script["count_pair"]([count, chart]), (count, chart))
+        bar = chart | {"type": "bar_chart"}
+        self.assertEqual(script["count_pair"]([count, bar]), (count, bar))
+        dated = bar | {"config": bar["config"] | {"mode": "date", "date_bucket": "month"}}
+        self.assertIsNone(script["count_pair"]([count, dated]))
+
+    def test_dashboard_chart_groups_blanks(self):
+        script = example("python/stories-dashboards.py")
+        widgets = [
+            dict(type="indicator", layer_id="1", title="Rows", config={"stat": "count"}),
+            dict(
+                type="bar_chart",
+                layer_id="1",
+                title="By name",
+                config={"stat": "count", "column": "name", "mode": "category", "limit": 5},
+            ),
+        ]
+        layer = SimpleNamespace(id=1, dataset_id=2, filter_=None)
+        dashboard = SimpleNamespace(
+            name="Map", layers=[layer], dashboard_config=Mock(to_dict=lambda: {"widgets": widgets})
+        )
+        maps = [SimpleNamespace(id=1, has_dashboard=True)]
+        aggregate = Mock()
+        groups = SimpleNamespace(values=[], other_count=0)
+        aggregate.sync_detailed.side_effect = [
+            SimpleNamespace(result=SimpleNamespace(count=0)),
+            SimpleNamespace(result=groups),
+            SimpleNamespace(result=groups),
+        ]
+        with patch.dict(
+            script["main"].__globals__,
+            pages=lambda endpoint, field, client, **kw: maps if field == "maps" else [],
+            get_map=Mock(sync_detailed=lambda *args, **kw: dashboard),
+            aggregate=aggregate,
+            ok=lambda response, what: response,
+        ), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(script["main"](), 0)
+        chart, dataset = [call.kwargs["body"] for call in aggregate.sync_detailed.call_args_list[1:]]
+        self.assertEqual((chart.column, chart.limit), ("name", 5))
+        self.assertTrue(chart.blank_text_as_null)
+        self.assertFalse(dataset.blank_text_as_null)
 
     def test_pagination(self):
         pages = example("python/stories-dashboards.py")["pages"]

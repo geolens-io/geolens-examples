@@ -67,6 +67,8 @@ API_BASE = f"{BASE_URL}/api"
 instance = urlsplit(BASE_URL)
 if instance.scheme not in ("http", "https") or not instance.hostname or instance.username is not None:
     raise ValueError("Use an HTTP(S) instance URL without credentials")
+if "%" in instance.netloc or not instance.netloc.isascii():
+    raise ValueError("Use a plain ASCII hostname for GEOLENS_INSTANCE (Punycode for international names)")
 API_KEY = None
 if instance.hostname.rstrip(".") != "demo.getgeolens.com":
     API_KEY = os.environ.get("GEOLENS_API_KEY") or None

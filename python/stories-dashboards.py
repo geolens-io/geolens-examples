@@ -10,7 +10,7 @@ Run it with no setup at all:
 
     uv run stories-dashboards.py
 
-Recompute a count indicator and a chart on the same unfiltered layer.
+Recompute a count indicator and a categorical chart on the same unfiltered layer.
 Widgets that depend on a filter or the current map extent need more than a
 dataset ID, so this example skips them. A separate query shows how blank_text_as_null
 groups empty strings with nulls across an entire dataset.
@@ -49,12 +49,13 @@ API_BASE = f"{BASE_URL}/api"
 instance = urlsplit(BASE_URL)
 if instance.scheme not in ("http", "https") or not instance.hostname or instance.username is not None:
     raise ValueError("Use an HTTP(S) instance URL without credentials")
+if "%" in instance.netloc or not instance.netloc.isascii():
+    raise ValueError("Use a plain ASCII hostname for GEOLENS_INSTANCE (Punycode for international names)")
 API_KEY = None
 if instance.hostname.rstrip(".") != "demo.getgeolens.com":
     API_KEY = os.environ.get("GEOLENS_API_KEY") or None
 
-# Charts that group a column and count rows. A bar or pie chart that sums a
-# second column needs the group_by operation instead, which this script skips.
+# Date buckets and sums use group_by instead of value_counts.
 COUNT_CHARTS = ("pie_chart", "bar_chart")
 
 
@@ -94,7 +95,12 @@ def whole_layer_widgets(config, layers):
 def count_charts(widgets):
     for widget in widgets:
         config = widget.get("config", {})
-        if widget["type"] in COUNT_CHARTS and config.get("column") and config.get("stat") == "count":
+        if (
+            widget["type"] in COUNT_CHARTS
+            and config.get("mode", "category") == "category"
+            and config.get("column")
+            and config.get("stat") == "count"
+        ):
             yield widget
 
 
@@ -134,7 +140,7 @@ def main() -> int:
         if pair:
             break
     else:
-        sys.exit(f"\n  no dashboard on {BASE_URL} has a count and chart on the same unfiltered layer")
+        sys.exit(f"\n  no dashboard on {BASE_URL} has a count and categorical chart on the same unfiltered layer")
 
     indicator, chart = pair
     by_layer = {str(layer.id): layer.dataset_id for layer in layers}
@@ -169,7 +175,9 @@ def main() -> int:
         ).result
         stat_line = f"  {summed['title']:<44} {stats.sum_:>16,.0f}"
 
-    groups = values(chart_dataset, chart_column, chart["config"].get("limit", 10))
+    groups = values(
+        chart_dataset, chart_column, chart["config"].get("limit", 10), blank_text_as_null=True
+    )
     grouped = sum(v.count for v in groups.values) + groups.other_count
 
     # Here the charts suggest columns to inspect. These are dataset-wide

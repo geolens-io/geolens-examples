@@ -255,8 +255,9 @@ its own.
 ## stories-dashboards.py: recompute a dashboard
 
 The script pages through published stories and maps. It picks the largest dashboard
-with a count indicator and a count chart on the same unfiltered layer. It skips widgets
-with saved filters or a scope tied to the map view. On the demo it checks that the
+with a count indicator and a categorical count chart on the same unfiltered layer.
+It groups blank text with nulls, as the chart does, and skips date buckets,
+saved filters and widgets tied to the map view. On the demo it checks that the
 zoning groups add up to the parcel count and computes land area with `stats`.
 Request bodies come from the generated models, which follow the
 [aggregate operation](https://docs.getgeolens.com/guides/api/reference/operations/aggregate_endpoint_datasets__dataset_id__aggregate__post/)
