@@ -842,6 +842,44 @@ async function renderProof(page, scratch, entry) {
   return { crop, stats: await pixelStats(scratch, crop, entry.requireColors ?? []) };
 }
 
+async function checkClusterZoom(page, scratch, entry) {
+  // Start at 7.3. Three clicks cross the cutoff at zoom 5 in either direction.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const zoom = async (direction) => {
+    for (let i = 0; i < 3; i++) await page.locator(`.maplibregl-ctrl-zoom-${direction}`).click();
+  };
+  const [tile] = await Promise.all([
+    page.waitForResponse((res) => {
+      const url = new URL(res.url());
+      return url.host === DEMO_HOST && url.pathname.startsWith("/api/tiles/clusters/") && res.status() === 200;
+    }, { timeout: 15000 }),
+    zoom("out"),
+  ]);
+  const bytes = await withTimeout(tile.body(), BODY_READ_TIMEOUT_MS, "cluster tile stalled");
+  if (!bytes.length) throw new Error("Received an empty cluster tile");
+  await page.getByText(/Server-side clusters/).waitFor({ timeout: 10000 });
+
+  // Only translucent circles draw in the center at low zoom. Wait for the
+  // renderer as well as the network, then check the opaque points on return.
+  for (const clustered of [true, false]) {
+    if (!clustered) {
+      await zoom("in");
+      await page.getByText(/features held|Holding .* pages/).waitFor({ timeout: 15000 });
+    }
+    const deadline = Date.now() + 10000;
+    const color = entry.requireColors[0];
+    do {
+      const { stats } = await renderProof(page, scratch, entry);
+      const painted = clustered
+        ? stats.distinct >= DEFAULTS.minDistinctColors && stats.inkFraction > 0.001
+        : stats.colorCounts[color] >= DEFAULTS.minColorPixels;
+      if (painted) break;
+      if (Date.now() >= deadline) throw new Error(clustered ? "Cluster layer did not paint" : "Points did not return");
+      await page.waitForTimeout(150);
+    } while (true);
+  }
+}
+
 async function runOnce(page, scratch, entry) {
   const consoleMessages = [];
   const consoleErrors = [];
@@ -904,7 +942,7 @@ async function runOnce(page, scratch, entry) {
   });
   page.on("response", (res) => {
     const url = res.url();
-    if (!url.includes(DEMO_HOST)) return;
+    if (hostOf(url) !== DEMO_HOST) return;
     demoResponses.push({ status: res.status(), url });
     if (res.status() === 200 && ITEMS_URL.test(url)) {
       // Recorded synchronously, in the response handler, before any await can
@@ -964,20 +1002,12 @@ async function runOnce(page, scratch, entry) {
   await page.waitForTimeout(entry.wait);
 
   const { crop, stats } = await renderProof(page, scratch, entry);
-  // Promise.allSettled snapshots its iterable, so a body read appended while
-  // it is awaiting would never be waited on: with several ArcGIS /items
-  // requests in flight, one can land after the snapshot, and its body would
-  // then miss the assertions entirely. Drain until the list stops growing.
-  //
-  // This loop is why every read is bounded: it waits for all of them, so one
-  // that never settles stops the run here, before a single assertion or any
-  // diagnostics (#17). Each read settles within BODY_READ_TIMEOUT_MS either way.
-  for (let drained = 0; drained < bodyReads.length; ) {
-    const batch = bodyReads.slice(drained);
-    drained = bodyReads.length;
-    await Promise.allSettled(batch);
-  }
-
+  // Another /items response can arrive while a batch is being read. Each read
+  // is bounded by BODY_READ_TIMEOUT_MS so a stalled body becomes a failure.
+  const drainBodies = async () => {
+    while (bodyReads.length) await Promise.allSettled(bodyReads.splice(0));
+  };
+  await drainBodies();
   const ok2xx = demoResponses.filter((r) => r.status >= 200 && r.status < 300);
   const dataResponses = demoResponses.filter(
     (r) => DATA_URL.test(r.url) && (r.status === 200 || (r.status === 206 && COPC_URL.test(r.url))),
@@ -988,6 +1018,16 @@ async function runOnce(page, scratch, entry) {
   const minInk = entry.minInkFraction ?? DEFAULTS.minInkFraction;
 
   const failures = [];
+  // Keep the initial paging and paint requirements independent of later loads.
+  if (entry.path === "maplibre/features-viewport.html") {
+    try {
+      await checkClusterZoom(page, scratch, entry);
+    } catch (err) {
+      failures.push(`Cluster zoom check failed: ${err.message}`);
+    }
+    await drainBodies();
+  }
+
   if (consoleErrors.length > 0) {
     failures.push(`${consoleErrors.length} same-origin console error(s); first: ${consoleErrors[0]}`);
   }

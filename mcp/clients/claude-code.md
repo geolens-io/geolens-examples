@@ -1,7 +1,7 @@
 # Claude Code
 
 ```bash
-claude mcp add geolens -e GEOLENS_INSTANCE=https://demo.getgeolens.com -- uvx geolens-mcp@1.37.0
+claude mcp add geolens -e GEOLENS_INSTANCE=https://demo.getgeolens.com -e GEOLENS_API_KEY= -e GEOLENS_TOKEN= -- uvx geolens-mcp@1.37.0
 ```
 
 For your own instance, add the key:

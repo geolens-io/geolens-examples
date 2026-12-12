@@ -175,8 +175,8 @@ so a person with the key mints and shares. Read `expires_in` before you rely on 
 at most sixteen minutes, which suits a quick share and does not suit a project you open next
 week. For a working session use the API Header configuration.
 
-The [top-level README](../README.md#authenticating-against-your-own-instance) covers the order
-GeoLens resolves credentials in, and why the header beats an `?api_key=` query parameter.
+See the [authentication guide](https://docs.getgeolens.com/guides/api/auth/) for credential precedence.
+Use a header to keep the key out of URLs and access logs.
 
 ## 5. Style and export
 

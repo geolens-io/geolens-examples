@@ -66,10 +66,9 @@ and run its pip-install cell yourself.
 
 ## Using your own instance
 
-Change `GEOLENS` near the top of either notebook. That alone doesn't make
-the rest of it run: `quickstart.ipynb`'s two subway collection ids and DEM
-id, and `samgeo.ipynb`'s bbox and STAC collection, are the public demo's, so
-list `/api/collections` or query `/api/stac/search` on your own instance and
+Set `GEOLENS_INSTANCE` to the site root before starting Jupyter.
+Replace the subway and DEM IDs in `quickstart.ipynb` and the bbox and STAC
+collection in `samgeo.ipynb`. List `/api/collections` or query `/api/stac/search` on your own instance and
 substitute yours. Past that, each notebook's own assertions (the meteorite
 search result and subway row counts in `quickstart.ipynb`; the single
 matching STAC item and its asset hrefs in `samgeo.ipynb`), the map centers,
@@ -77,19 +76,13 @@ and the raster probe tiles are all calibrated to the demo's data. They're
 what makes each notebook check itself rather than requirements your catalog
 has to meet, so expect to loosen or drop them once you're pointed elsewhere.
 
-One more thing a private instance needs: a raster tile template is fetched
-straight by the browser, which has no way to attach an `X-Api-Key` header to
-a plain URL. A public raster (like the demo's DEM and Sentinel-2 tile)
-doesn't care, but a private one needs a signed tile token in its place;
-`GET /api/tiles/token/<id>/` mints one and, for a raster dataset, hands
-back a `tile_url` with the signature already in the query string, though
-it's root-relative and still needs `GEOLENS` prefixed onto it before it's
-a URL a browser can request.
+For private data, set `GEOLENS_API_KEY` before starting Jupyter. The notebooks
+send it only to your configured origin. They ignore keys on the public demo
+and leave third-party STAC assets anonymous. Use the final instance URL
+because authenticated requests reject redirects.
 
-And any of the data requests above (search, the collections, the
-conformance check) will 401 against a private instance with nothing more
-done: set the `GEOLENS_API_KEY` environment variable before opening either
-notebook, and every request in it sends that as an `X-Api-Key` header.
+For private raster tiles, use a [signed tile token](https://docs.getgeolens.com/guides/api/ogc/#tile-endpoints)
+in the browser's tile template and renew it before it expires.
 
 ## Re-running the checks
 

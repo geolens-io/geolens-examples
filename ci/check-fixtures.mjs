@@ -801,6 +801,7 @@ const transport = [];
 for (const [name, fx] of Object.entries(fixtures)) {
   const notes = [];
   const before = problems.length;
+  const transportBefore = transport.length;
   // A fixture that names no probe this script understands would otherwise
   // pass by saying nothing. A misspelled key is an error, not an OK.
   if (!KNOWN.some((k) => fx[k])) {
@@ -828,7 +829,7 @@ for (const [name, fx] of Object.entries(fixtures)) {
       problems.push(`fixture ${name}: a probe never completed (${oneLine(err)}), so this fixture is unverified.`);
     }
   }
-  const state = problems.length === before && transport.length === 0 ? "OK" : problems.length === before ? "UNREACHED" : "FAIL";
+  const state = problems.length > before ? "FAIL" : transport.length > transportBefore ? "UNREACHED" : "OK";
   console.log(`${name}: ${state} ${notes.join(", ")}`.trimEnd());
 }
 

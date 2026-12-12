@@ -30,6 +30,7 @@ from __future__ import annotations
 import io
 import os
 import sys
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import geopandas as gpd
@@ -56,26 +57,23 @@ if os.environ.get("GEOLENS_URL") and not os.environ.get("GEOLENS_INSTANCE"):
 
 # GEOLENS_INSTANCE is the site root; API_BASE below adds /api. An empty value
 # (an unset CI secret, usually) falls back to the demo like an unset one.
-BASE_URL = os.environ.get("GEOLENS_INSTANCE") or "https://demo.getgeolens.com"
+BASE_URL = (os.environ.get("GEOLENS_INSTANCE") or "https://demo.getgeolens.com").rstrip("/")
 
 # The SDK wants the /api prefix the deployed API is served under, not the site
 # root. Everything else in the library is relative to it.
-API_BASE = f"{BASE_URL.rstrip('/')}/api"
+API_BASE = f"{BASE_URL}/api"
 
-# Public datasets need no credentials, so the demo works with none. For a
-# private instance set GEOLENS_API_KEY: the SDK sends it as an X-API-Key
-# header, and offers no way at all to put it in the query string, where it
-# would land in access logs.
-#
-# A key GeoLens cannot resolve is refused with 401 on every endpoint that reads
-# credentials, so a typo stops the script instead of quietly handing it the
-# public subset. Sending no key at all is anonymous and still sees public data.
-# Measured against the demo (v1.14.0) on 2026-08-18; instances older than
-# v1.14.0 discard the bad key on these three endpoints and answer 200.
-API_KEY = os.environ.get("GEOLENS_API_KEY") or None
+# A key inherited from the shell must never go to the public demo.
+instance = urlsplit(BASE_URL)
+if instance.scheme not in ("http", "https") or not instance.hostname or instance.username is not None:
+    raise ValueError("Use an HTTP(S) instance URL without credentials")
+if "%" in instance.netloc or "\\" in instance.netloc or not instance.netloc.isascii():
+    raise ValueError("Use a plain ASCII hostname for GEOLENS_INSTANCE (Punycode for international names)")
+API_KEY = None
+if instance.hostname.rstrip(".") != "demo.getgeolens.com":
+    API_KEY = os.environ.get("GEOLENS_API_KEY") or None
 
-# Search runs over embeddings of each record's text, so this matches on meaning
-# rather than words. None of these words appears in the title it finds.
+# This phrase finds meteorites on the demo without using the word "meteorite".
 QUERY = "every space rock ever recovered on this planet"
 
 # The filter runs in PostGIS, not here. It is one filter condition on the
@@ -102,6 +100,16 @@ def ok(response, what: str):
     return response
 
 
+def check_count(response, exported: int) -> str:
+    """Format numberMatched and reject a mismatch only for an exact count."""
+    matched = response.parsed.number_matched
+    if response.headers.get("X-GeoLens-Number-Matched") == "estimated":
+        return f"{matched:>10,} (estimated)"
+    if matched != exported:
+        sys.exit(f"filter= matched {matched} rows but where= exported {exported}")
+    return f"{matched:>10,}"
+
+
 def main() -> int:
     print(f"Reading {BASE_URL} ...")
     client = GeolensClient(base_url=API_BASE, api_key=API_KEY).client
@@ -123,16 +131,11 @@ def main() -> int:
         "attributes",
     ).parsed
 
-    # 3. Count the slice before pulling it. The same dataset is also an OGC
-    #    API - Features collection, and from GeoLens 1.16.0 the items route
-    #    evaluates CQL2 filters in PostGIS (filter=, with filter-lang defaulting
-    #    to cql2-text). limit=1 keeps features off the wire; number_matched
-    #    still counts every row the filter passes.
+    # 3. Request one feature and keep the response headers alongside the count.
     filtered = ok(
         collection_items.sync_detailed(dataset_id, client=client, filter_=WHERE, limit=1),
         "filtered items",
-    ).parsed
-    matched = filtered.number_matched
+    )
 
     # 4. Export the slice. format_ also takes gpkg, parquet, shp, csv, fgb,
     #    pmtiles, kml and kmz; geojson keeps this script to two dependencies.
@@ -144,6 +147,7 @@ def main() -> int:
     )
     gdf = gpd.read_file(io.BytesIO(export.content))
 
+    count = check_count(filtered, len(gdf))
     total = hit.properties.feature_count
     heaviest = gdf.sort_values("mass_kg", ascending=False).head(8)
 
@@ -169,16 +173,11 @@ def main() -> int:
         )
     print()
     print(f"  filter              {WHERE}   (evaluated in PostGIS, both lanes)")
-    print(f"  numberMatched       {matched:>10,}   items route, filter= as CQL2")
+    print(f"  numberMatched       {count}   items route, filter= as CQL2")
     print(
         f"  downloaded          {len(gdf):>10,}   of {total:,} features"
         f", {len(export.content) / 1024:.1f} KB   export route, where= condition"
     )
-    if matched != len(gdf):
-        sys.exit(
-            f"\n  filter= matched {matched} rows but where= exported {len(gdf)}; "
-            "the two lanes disagree about the same filter"
-        )
     print()
     print("  heaviest recoveries")
     print(f"    {'tonnes':>8}  {'year':>4}  {'name':<24}  class")

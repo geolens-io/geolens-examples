@@ -19,7 +19,7 @@ then shows up in a diff and a review, instead of in someone's memory of last Tue
 ```
 
 Nothing special happens at the far end. A dataset that arrived through a manifest is an ordinary
-dataset, so every other example in this repo consumes it with no change at all.
+dataset. Use its ID and column names when adapting the other examples.
 
 ## What is in this directory
 
@@ -36,8 +36,7 @@ a URI the server can already reach. A scheme-less path in a manifest is resolved
 [Publish a single file](https://docs.getgeolens.com/guides/cli/#publish-a-single-file).
 This describes a version 1 manifest, which every example here uses. From GeoLens 1.35.0 a
 version 2 manifest (still a preview) also uploads the local files it names, and
-`apply --dry-run` uploads them too before it asks for the preview, so "writes nothing" below
-is a version 1 promise.
+`apply --dry-run` uploads them before requesting the preview.
 
 ## The three commands
 
@@ -57,7 +56,10 @@ source whose URI does not end in a format the server ingests: all of it fails he
 a fork, with no secrets configured. `geolens schema` prints the schema itself over the same offline
 path, which is what an editor wants for completion.
 
-### `apply --dry-run`: reaches an instance, writes nothing
+### Preview the supplied version 1 manifest
+
+Check [credentials for preview and apply](#credentials-for-preview-and-apply)
+first. The supplied countries layer requests public visibility.
 
 ```bash
 uvx --from geolens-cli==1.37.0 geolens --json apply --dry-run cli/geolens.yaml
@@ -127,20 +129,12 @@ list. Note the precedence: a bearer token in `GEOLENS_TOKEN` wins over a stored 
 or the other and not both. Bearer tokens expire and the environment variable path does not refresh
 itself, which is the argument for the API key on a schedule that runs unattended.
 
-## The public demo will not accept any of this
+## What you can test offline
 
-Every other example in this repo runs anonymously against `demo.getgeolens.com`. The `apply` steps
-here cannot. Applying a manifest is a write, writes need a credential, and the demo hands out none:
-
-```bash
-GEOLENS_INSTANCE=https://demo.getgeolens.com \
-  uvx --from geolens-cli==1.37.0 geolens apply --dry-run cli/geolens.yaml
-# Error: Manifest apply request failed (401): Could not validate credentials
-```
-
-Even `--dry-run` needs the credential, because the dry run happens on the server. So run both apply
-commands against your own instance. `validate` and `schema` have no such problem: they never contact
-a server, which is why they are the parts this repo's CI runs on every pull request and push to `main`.
+Run `validate` and `schema` without credentials. Both preview and apply contact
+the server, so use your own instance for those commands. This repository's CI
+tests the workflow with simulated CLI responses. It never applies a manifest
+to a live catalog.
 
 ## Wiring it into your repo
 
@@ -173,19 +167,35 @@ whose secrets GitHub hands only to runs that target the branch you restrict it t
 One GitHub Actions detail worth copying rather than rediscovering: the `secrets` context cannot be
 read from an `if:` condition. The secrets go into job-level `env`, and the steps guard on
 `env.GEOLENS_API_KEY != ''`. Writing `if: ${{ secrets.GEOLENS_API_KEY != '' }}` does not work.
-Each job then stores the key with `geolens login --api-key - --no-keyring` before it runs `apply`,
-because `GEOLENS_TOKEN` is a bearer JWT that expires in 15 minutes and an API key does not.
+The two jobs sign in with `geolens login --api-key - --no-keyring`. They log only
+status fields and counts because a version 2 report can contain private share links.
+The main job requires `dry_run: false` in the response. Remove `dry_run: true` from
+a version 2 manifest before merging, even if the preview passed.
 
-Three secrets (a fork's or Dependabot's pull request receives none, and `no-preview` says it
-checked nothing):
+### Credentials for preview and apply
 
-- `GEOLENS_INSTANCE`, a repository secret, for example `https://geolens.example.com`
-- `GEOLENS_PREVIEW_API_KEY`, an *environment* secret in an environment named `catalog-preview` with
-  required reviewers, not a repository secret. GeoLens has no dry-run-only permission and
-  `--dry-run` is a POST, so it cannot be a `read_only` key, and any key that can preview can also
-  apply. Give it to a user whose write access you accept exposing to an approved pull request
-- `GEOLENS_API_KEY`, an *environment* secret in an environment named `catalog` restricted to `main`:
-  an API key for a user allowed to write to the catalog
+Set `GEOLENS_INSTANCE` to your site root as a repository secret. Store two
+separate keys for the same account in GitHub environment secrets.
+
+| Environment | Secret | Access |
+| --- | --- | --- |
+| `catalog-preview` | `GEOLENS_PREVIEW_API_KEY` | Require a reviewer for each preview |
+| `catalog` | `GEOLENS_API_KEY` | Restrict deployments to `main` |
+
+Both jobs need an account with upload access that owns the managed datasets.
+The preview key can also apply changes. Review the workflow diff before approving it.
+
+- **Public countries layer.** The supplied `published` intent requires a
+  `full` key for an account allowed to make data public in both jobs. If your
+  instance restricts public visibility to admins, use the draft option below
+  unless you intend to grant that access.
+- **Private drafts.** Change the countries entry to `intent: draft` so both
+  entries are drafts. Use `publish` keys for this workflow. A `read_only` key
+  cannot preview a manifest.
+
+Set an expiry when creating each [API key](https://docs.getgeolens.com/guides/api/auth/#api-keys).
+Before it expires, create a replacement, update its environment secret and verify
+the next run before revoking the old key.
 
 ## Editing the manifest
 

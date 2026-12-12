@@ -12,7 +12,7 @@ No dependencies: the feeds are JSON-LD, and a harvester only needs to read the
 dataset list out of them. Anything that speaks DCAT can do the same from the
 URL alone, which is the point of publishing the catalog this way.
 
-What it does: fetches the DCAT 3 feed and the GeoDCAT-AP feed, counts the
+What it does: fetches the DCAT 3, GeoDCAT-AP and DCAT-US 3.0 feeds, counts the
 datasets in each, checks that they list the same ones, and prints a few with
 their licence and the formats they can be downloaded in. The feeds and what
 each profile adds are described under
@@ -26,14 +26,21 @@ import os
 import sys
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 
 # GEOLENS_INSTANCE is the site root. An empty value (an unset CI secret,
 # usually) falls back to the demo like an unset one.
 BASE_URL = (os.environ.get("GEOLENS_INSTANCE") or "https://demo.getgeolens.com").rstrip("/")
 
-# A private instance wants GEOLENS_API_KEY, sent as an X-API-Key header. The
-# public demo needs nothing, and the feed then lists only public datasets.
-API_KEY = os.environ.get("GEOLENS_API_KEY") or None
+# A key inherited from the shell must never go to the public demo.
+instance = urlsplit(BASE_URL)
+if instance.scheme not in ("http", "https") or not instance.hostname or instance.username is not None:
+    raise ValueError("Use an HTTP(S) instance URL without credentials")
+if "%" in instance.netloc or "\\" in instance.netloc or not instance.netloc.isascii():
+    raise ValueError("Use a plain ASCII hostname for GEOLENS_INSTANCE (Punycode for international names)")
+API_KEY = None
+if instance.hostname.rstrip(".") != "demo.getgeolens.com":
+    API_KEY = os.environ.get("GEOLENS_API_KEY") or None
 
 SAMPLE = 5
 
@@ -46,9 +53,9 @@ PAGE = 1000
 def fetch(path: str) -> dict:
     # The demo's CDN refuses urllib's default User-Agent with a 403.
     headers = {"Accept": "application/ld+json", "User-Agent": "geolens-examples/dcat-harvest"}
-    if API_KEY:
-        headers["X-API-Key"] = API_KEY
     request = urllib.request.Request(f"{BASE_URL}/api{path}", headers=headers)
+    if API_KEY:
+        request.add_unredirected_header("X-API-Key", API_KEY)
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
             return json.load(response)
@@ -56,15 +63,15 @@ def fetch(path: str) -> dict:
         sys.exit(f"\n  GET {path} failed: HTTP {err.code}")
 
 
-def fetch_all(path: str) -> dict:
-    """The first page's catalog with every page's datasets in dcat:dataset."""
+def fetch_all(path: str, field: str = "dcat:dataset") -> dict:
+    """Return the catalog with all pages combined under its dataset field."""
     catalog = fetch(f"{path}?limit={PAGE}&offset=0")
-    datasets = catalog["dcat:dataset"]
+    datasets = catalog[field]
     page = datasets
     while len(page) == PAGE:
-        page = fetch(f"{path}?limit={PAGE}&offset={len(datasets)}")["dcat:dataset"]
-        datasets = datasets + page
-    return {**catalog, "dcat:dataset": datasets}
+        page = fetch(f"{path}?limit={PAGE}&offset={len(datasets)}")[field]
+        datasets.extend(page)
+    return catalog
 
 
 def text(node) -> str:
@@ -84,14 +91,17 @@ def main() -> int:
     print(f"Reading {BASE_URL} ...")
     dcat = fetch_all("/datasets/dcat/")
     geodcat = fetch_all("/datasets/geodcat-ap/")
+    us = fetch_all("/datasets/dcat-us/3.0/", "dataset")
 
     datasets = dcat["dcat:dataset"]
     ids = {d["dcterms:identifier"] for d in datasets}
     geo_ids = {d["dcterms:identifier"] for d in geodcat["dcat:dataset"]}
+    us_ids = {d["identifier"] for d in us["dataset"]}
     if not datasets:
         sys.exit(f"\n  {BASE_URL} lists no datasets in its DCAT feed")
-    if ids != geo_ids:
-        sys.exit("\n  the DCAT and GeoDCAT-AP feeds list different datasets")
+    for profile, other in (("GeoDCAT-AP", geo_ids), ("DCAT-US 3.0", us_ids)):
+        if ids != other:
+            sys.exit(f"\n  the DCAT and {profile} feeds list different datasets")
 
     def formats_of(d: dict) -> list[str]:
         # A format can be offered twice (a download and a service endpoint).
@@ -113,6 +123,7 @@ def main() -> int:
     print(f"  catalog             {text(dcat['dcterms:title'])}")
     print(f"  DCAT 3 datasets     {len(datasets):>4}")
     print(f"  GeoDCAT-AP          {len(geo_ids):>4}   same identifiers")
+    print(f"  DCAT-US 3.0         {len(us_ids):>4}   same identifiers")
     print()
     print(f"  licences            {len(licences)} distinct, most common")
     for name, n in by_count[:3]:

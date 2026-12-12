@@ -30,6 +30,7 @@ ci/check-fixtures.mjs is the script that knows what each one must answer.
 Run with: uv run ci/check-links.py
 """
 
+import json
 import re
 import sys
 import time
@@ -47,9 +48,8 @@ ANCHOR_HOSTS = {"getgeolens.com", "docs.getgeolens.com"}
 GALLERY = REPO / "index.html"
 SOURCE = re.compile(r'\bsource: "([^"]+)"')
 
-# Same file types and the same skip list as check-pins.py: assets and
-# diagnostics carry saved third-party pages, .claude holds local worktrees.
-SUFFIXES = {".py", ".md", ".html", ".json", ".yml", ".yaml", ".mjs", ".js", ".ts"}
+# Exclude saved third-party pages and local worktrees.
+SUFFIXES = {".ipynb", ".py", ".md", ".html", ".json", ".yml", ".yaml", ".mjs", ".js", ".ts"}
 SKIP = {".git", ".claude", "node_modules", "assets", "diagnostics"}
 
 # A URL runs until whitespace or a character that closes a Markdown link, an
@@ -76,6 +76,17 @@ BUDGET = 120  # seconds for the whole run; a hung host should not eat the job
 RETRY_GAP = 2  # seconds, unless Retry-After names a longer one
 
 
+def source_lines(path: Path):
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    if path.suffix == ".ipynb":
+        for i, cell in enumerate(json.loads(text)["cells"], 1):
+            if cell["cell_type"] == "markdown":
+                for line in "".join(cell["source"]).splitlines():
+                    yield f"cell {i}", line
+    else:
+        yield from enumerate(text.splitlines(), 1)
+
+
 def links():
     """Every page URL this script checks, mapped to its locations and the
     fragments those locations ask for: {page: {"where": [...], "anchors": {fragment: [...]}}}."""
@@ -86,8 +97,7 @@ def links():
             continue  # the patterns above would match themselves
         if path.suffix not in SUFFIXES or SKIP & set(path.relative_to(REPO).parts):
             continue
-        text = path.read_text(encoding="utf-8", errors="ignore")
-        for lineno, line in enumerate(text.splitlines(), 1):
+        for lineno, line in source_lines(path):
             for pattern in PATTERNS:
                 for match in pattern.finditer(line):
                     page, _, fragment = match.group(0).rstrip(TRAILING).partition("#")

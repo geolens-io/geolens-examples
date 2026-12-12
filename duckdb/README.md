@@ -8,8 +8,8 @@ runs with one command and nothing installed, because its dependencies live in a
 uv run query.py
 ```
 
-Nothing is downloaded to disk and no database file is created. DuckDB reads
-both sources over HTTP while it evaluates the query.
+DuckDB runs in memory and reads the public demo over HTTP. Authenticated
+reads use [temporary files](#using-your-own-instance).
 
 GeoLens offers two read surfaces with different shapes, and this example treats
 both as tables in one statement:
@@ -247,29 +247,15 @@ the fixture file carries lower bounds.
 
 ## Using your own instance
 
-Public datasets need no credential, which is why the demo works with none. For a
-private one, one secret covers both reads:
+Set `GEOLENS_INSTANCE` or pass your site root as the first argument. For
+private data, supply a [read-only API key](https://docs.getgeolens.com/guides/api/auth/#api-keys)
+through `GEOLENS_API_KEY`. The demo ignores any key in your environment.
 
-```sql
-CREATE SECRET geolens (
-    TYPE http,
-    SCOPE 'https://geolens.example.com',
-    EXTRA_HTTP_HEADERS MAP{'X-Api-Key': '...'}
-);
-```
-
-Set `GEOLENS_API_KEY` and the script creates it for you.
-
-`ST_Read` is GDAL, so the obvious guess is GDAL's own `GDAL_HTTP_HEADERS`
-variable. It does nothing here: DuckDB serves https to GDAL itself, so the
-secret reaches both reads and the GDAL variable reaches neither.
-
-Worth knowing before you spend an afternoon on it: neither read says "401".
-`read_parquet` reports a refused credential as
-`HTTP Error: ... (HTTP 0 Internal Server Error)`, and `ST_Read` as
-`IO Error: Could not open GDAL dataset at: <url>`. Both mean the server said
-401. If a read that works signed out starts failing either of those ways once
-you add a key, the key is wrong, not the server.
+DuckDB forwards custom headers across redirects. For authenticated reads,
+Python sends the key only on the initial requests and downloads both files
+in full to a temporary directory. DuckDB queries those files locally. The
+script removes them when it exits the directory context. Allow enough disk
+space for both files. The range-read measurements apply to public reads.
 
 ## Versions
 

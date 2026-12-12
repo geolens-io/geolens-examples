@@ -221,7 +221,7 @@
           "chapters": 9
         }
       ],
-      "why": "embed/story.html frames the story marked embed through /stories/{id}/embed, and index.html links all four. The anonymous GET of /api/stories/{id} is the read the embed frame itself makes. The seed script finds stories by title and never deletes one, but nothing pins them upstream, so a from-empty reseed would mint new ids."
+      "why": "embed/story.html frames the story marked embed through /stories/{id}/embed, and index.html links all four. The anonymous GET of /api/stories/{id} is the read the embed frame itself makes. The seed script pins all four titles in PINNED_STORY_TITLES and updates those stories in place. Reseeding an empty database still creates new IDs."
     }
   }
 }

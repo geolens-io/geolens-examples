@@ -50,7 +50,7 @@ EXPECTED_TOOLS = {
 
 REPO = Path(__file__).resolve().parent.parent
 MCP_CONFIG = REPO / "mcp" / "clients" / "generic.json"
-INSTANCE = os.environ.get("GEOLENS_INSTANCE", "https://demo.getgeolens.com")
+INSTANCE = os.environ.get("GEOLENS_INSTANCE") or "https://demo.getgeolens.com"
 
 
 def documented_spec() -> str:
@@ -104,7 +104,7 @@ async def check(spec: str) -> None:
     params = StdioServerParameters(
         command="uvx",
         args=[spec],
-        env={**os.environ, "GEOLENS_INSTANCE": INSTANCE},
+        env={"GEOLENS_INSTANCE": INSTANCE, "GEOLENS_API_KEY": "", "GEOLENS_TOKEN": ""},
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:

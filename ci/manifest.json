@@ -115,6 +115,7 @@
     "wait": 18000,
     "requireUrls": [
       "/api/collections/datasets/items",
+      "/queryables",
       "/api/tiles/data."
     ],
     "minDataResponses": 3

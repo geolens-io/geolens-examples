@@ -9,6 +9,8 @@ args = ["geolens-mcp@1.37.0"]
 
 [mcp_servers.geolens.env]
 GEOLENS_INSTANCE = "https://demo.getgeolens.com"
+GEOLENS_API_KEY = ""
+GEOLENS_TOKEN = ""
 ```
 
-For your own instance, change `GEOLENS_INSTANCE` and add `GEOLENS_API_KEY` to the same `env` table.
+For your own instance, change `GEOLENS_INSTANCE` and set `GEOLENS_API_KEY` in the same `env` table.

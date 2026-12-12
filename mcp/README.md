@@ -12,19 +12,13 @@ SRID, feature count, extent, and source-trust metadata), `get_features` (bounded
 optional bbox filter), `list_maps` and `get_map` (saved maps, their layers and view state), `list_stories` and
 `get_story` (published stories and their chapters), `aggregate` (counts, statistics and breakdowns
 without writing SQL), and `query` (one SQL `SELECT` through the backend's read-only sandbox). The
-first eight work against a public instance with no credentials at all; `query` needs an API key, which is the main thing to
-know before you start.
-
-The nine read tools write nothing. The discovery tools are `GET`s, and `query` is a `POST` only in the HTTP
-sense: the backend runs it inside a `READ ONLY` transaction. What the assistant can see is bounded by the
-credential you give it: with an API key it sees what that key's user sees, and with no credential it
-sees public data and nothing else.
+first eight can read public data anonymously. [Using query](https://docs.getgeolens.com/guides/sdk/mcp/#using-query)
+requires an API key or bearer token for a user with the `use_ai_chat` permission.
 
 From v1.32.0 the server also lists five map authoring tools: `create_map`, `add_layer`,
 `update_layer_style`, `set_camera` and `set_basemap`. They write only when the server runs with a
 `map_author` API key, and then only to maps that key created. With any other credential, or none, they
-change nothing and say that a `map_author` key is needed, so everything on this page still works
-anonymously. The [map authoring section of the guide](https://docs.getgeolens.com/guides/sdk/mcp/#map-authoring)
+return a message explaining the required scope. The [map authoring section of the guide](https://docs.getgeolens.com/guides/sdk/mcp/#map-authoring)
 covers them; the setup and transcripts here stay on the read tools.
 
 ## Setup
@@ -49,13 +43,11 @@ Config for each client lives in [`clients/`](./clients):
 | Codex CLI | [`clients/codex.md`](./clients/codex.md) | an `[mcp_servers.geolens]` table for `config.toml` |
 | Anything else that speaks stdio MCP | [`clients/generic.json`](./clients/generic.json) | the plain `{command, args, env}` shape |
 
-Each one points at the public demo with no credentials. For your own instance, change
-`GEOLENS_INSTANCE` and add `GEOLENS_API_KEY` in whichever file you use. Create the key under
-**Settings → API keys** in the GeoLens web UI; see
-[API keys](https://docs.getgeolens.com/guides/api/auth/#api-keys) for the header vs
-query-string form and how precedence works. Keep real API keys out of a committed config
-file: use your client's local/user scope, or reference an environment variable your shell
-already exports.
+The demo configurations clear both credential variables so a key or token
+from your shell cannot reach the demo. For private data, first change
+`GEOLENS_INSTANCE` to your site root, then set one credential in your client's
+local configuration. Keep secrets out of committed files.
+See [API keys](https://docs.getgeolens.com/guides/api/auth/#api-keys).
 
 ### The three environment variables
 
@@ -113,7 +105,7 @@ error here.
 This is where the server earns its keep. The assistant walks the whole chain on its own and only reads rows
 once it knows which dataset and column it needs.
 
-If your instance has AI chat enabled and you supply an API key for a user who holds that permission,
+If your instance has AI chat enabled and you supply a key or bearer token for a user who holds that permission,
 add a sixth: **"Use the query tool to count rows per category in that dataset."** (This one cannot
 run against the demo anonymously; see the transcript below for what happens if you try.)
 The function allowlist, the mandatory `restrict_tables` scope, and the row and self-join
@@ -268,9 +260,13 @@ get_features(dataset_id="not-a-uuid")
 Anonymous access sees published public data only. If the assistant comes back saying your own instance has
 no datasets, check `GEOLENS_API_KEY` before you go looking at the catalog.
 
-`query` needs both an API key and a user with the AI-chat permission. Without them you get the 401
-above, while the other eight tools keep working. A session where "search works but query doesn't" is
-a credential problem, not a broken install.
+For `query`, a 401 means credentials are missing or invalid. A 403 means the
+credential lacks access. Check the key scope and the user's `use_ai_chat`
+permission in [Using query](https://docs.getgeolens.com/guides/sdk/mcp/#using-query).
+
+For large filtered requests, `get_features` can return an estimated `numberMatched`
+without the HTTP estimate marker ([GeoLens #4557](https://github.com/geolens-io/geolens/issues/4557)).
+Use `aggregate` with the same filter and bounds for an exact count.
 
 The version pin will go stale, and that is the trade. Without it, `uvx geolens-mcp` resolves the
 latest release on every run, so the server can change under a session you have not touched. With

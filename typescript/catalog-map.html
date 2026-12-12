@@ -40,6 +40,7 @@
     dt { color: #93a1b0; }
     dd { margin: 0; word-break: break-word; }
     code, #fields { font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    #meta { overflow-wrap: anywhere; }
     #fields { margin: 6px 0 0; color: #ffd166; white-space: pre-wrap; }
     ul { margin: 0; padding-left: 16px; }
     a { color: #4da3ff; }
@@ -80,7 +81,7 @@
     createGeolensClient,
     collectionItemsCollectionsDatasetsItemsGet,
     getDatasetCollectionCollectionsDatasetIdGet,
-    getCollectionItemsCollectionsDatasetIdItemsGet,
+    getCollectionQueryablesCollectionsDatasetIdQueryablesGet,
   } from "https://esm.sh/@geolens/sdk@1.37.0";
 
   // MapLibre 6 draws with WebGL2 only. Without it the Map constructor throws
@@ -97,12 +98,9 @@
   // Point this at your own GeoLens instance to use your data.
   const GEOLENS = "https://demo.getgeolens.com";
 
-  // baseUrl must include the /api prefix the deployed API is served under.
-  // For a private instance, pass `apiKey: "<key>"` (sent as an X-API-Key
-  // header) or `bearerToken: "<jwt>"`, never a key in the URL, where it
-  // would leak into logs, history and Referer. Note that MapLibre fetches
-  // tiles itself, outside the SDK, so a private instance also needs a
-  // `transformRequest` on the map to attach the same header.
+  // MapLibre requests tiles outside the SDK. Keep credentials out of the
+  // page and scope any runtime headers to your instance's origin.
+  // https://docs.getgeolens.com/guides/api/auth/
   const geolens = createGeolensClient({ baseUrl: `${GEOLENS}/api` });
   const client = geolens.client;
 
@@ -179,7 +177,8 @@
   // Advertised hrefs are catalog values too, so only http(s) becomes clickable.
   const httpUrl = (href) => {
     try {
-      const url = new URL(href, location.href);
+      if (typeof href !== "string" || !href) return null;
+      const url = new URL(href, `${GEOLENS}/api/`);
       return /^https?:$/.test(url.protocol) ? url.href : null;
     } catch {
       return null;
@@ -216,17 +215,17 @@
     );
     if (!current()) return;
 
-    // 3. Attribute names are a property of the data, so ask for one feature
-    //    with the geometry left out: a few hundred bytes, not a download.
-    const sample = unwrap(
-      await getCollectionItemsCollectionsDatasetIdItemsGet({
+    // 3. Queryables describe filterable properties even on an empty layer.
+    const schema = unwrap(
+      await getCollectionQueryablesCollectionsDatasetIdQueryablesGet({
         client,
         path: { dataset_id: record.id },
-        query: { limit: 1, include_geometry: false },
       }),
     );
     if (!current()) return;
-    const fields = Object.entries(sample.features[0]?.properties ?? {});
+    const fields = Object.entries(schema.properties ?? {}).map(([name, definition]) =>
+      `${name}: ${definition.type ?? definition.format ?? "unknown"}`,
+    );
 
     // 4. Take the tile template the record advertises. Reconstructing
     //    `${GEOLENS}/api/tiles/data.<table>/{z}/{x}/{y}.pbf` by hand means
@@ -255,7 +254,7 @@
     }
 
     const health = props.source_health ?? "unknown";
-    const fieldList = el("p", fields.map(([k, v]) => `${k}: ${typeof v}`).join("\n"));
+    const fieldList = el("p", fields.join("\n") || "No queryable fields advertised.");
     fieldList.id = "fields";
 
     const endpoints = el("ul");
@@ -264,7 +263,9 @@
       .concat(props.distributions.map((d) => ({ label: d.title, href: d.url })))) {
       const safe = httpUrl(href);
       const item = el("li");
-      if (safe) {
+      if (safe && /\{|%7b/i.test(href)) {
+        item.append(el("span", `${label} template: `), el("code", href));
+      } else if (safe) {
         const anchor = el("a", label);
         anchor.href = safe;
         item.append(anchor);
@@ -294,6 +295,7 @@
         ["CRS", props.crs],
         ["Extent", bbox ? null : "none advertised; view unchanged"],
       ]),
+      el("h2", "Queryable fields"),
       fieldList,
       el("h2", "Advertised endpoints"),
       endpoints,
