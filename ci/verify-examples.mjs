@@ -1002,6 +1002,12 @@ async function runOnce(page, scratch, entry) {
   await page.waitForTimeout(entry.wait);
 
   const { crop, stats } = await renderProof(page, scratch, entry);
+  // Another /items response can arrive while a batch is being read. Each read
+  // is bounded by BODY_READ_TIMEOUT_MS so a stalled body becomes a failure.
+  const drainBodies = async () => {
+    while (bodyReads.length) await Promise.allSettled(bodyReads.splice(0));
+  };
+  await drainBodies();
   const ok2xx = demoResponses.filter((r) => r.status >= 200 && r.status < 300);
   const dataResponses = demoResponses.filter(
     (r) => DATA_URL.test(r.url) && (r.status === 200 || (r.status === 206 && COPC_URL.test(r.url))),
@@ -1019,19 +1025,7 @@ async function runOnce(page, scratch, entry) {
     } catch (err) {
       failures.push(`Cluster zoom check failed: ${err.message}`);
     }
-  }
-  // Promise.allSettled snapshots its iterable, so a body read appended while
-  // it is awaiting would never be waited on: with several ArcGIS /items
-  // requests in flight, one can land after the snapshot, and its body would
-  // then miss the assertions entirely. Drain until the list stops growing.
-  //
-  // This loop is why every read is bounded: it waits for all of them, so one
-  // that never settles stops the run here, before a single assertion or any
-  // diagnostics (#17). Each read settles within BODY_READ_TIMEOUT_MS either way.
-  for (let drained = 0; drained < bodyReads.length; ) {
-    const batch = bodyReads.slice(drained);
-    drained = bodyReads.length;
-    await Promise.allSettled(batch);
+    await drainBodies();
   }
 
   if (consoleErrors.length > 0) {

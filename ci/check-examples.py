@@ -73,7 +73,11 @@ class Credentials(unittest.TestCase):
                 ]:
                     self.assertFalse(example(path, url)["API_KEY"])
                 self.assertEqual(example(path, PRIVATE)["API_KEY"], "dummy")
-                for host in ["demo%2egetgeolens.com", "demo\u3002getgeolens.com"]:
+                for host in [
+                    "demo%2egetgeolens.com",
+                    "demo\u3002getgeolens.com",
+                    r"demo.getgeolens.com\.other.example",
+                ]:
                     with self.subTest(host=host), self.assertRaisesRegex(ValueError, "hostname"):
                         example(path, f"https://{host}")
 
