@@ -5,12 +5,12 @@ reads all of those without a plugin. This walkthrough adds the public demo to QG
 analyst would: connect, find data in the catalog, add layers, then point the same steps at a
 private instance. Everything below runs anonymously.
 
-Verified against QGIS 4.2.1 (Belém do Pará) on macOS. The screenshots are QGIS 4.2.1 itself,
-opened on a clean profile with the project below and driven by a startup script rather than a
-mouse. The provider behaviour below (which URLs QGIS requests, what it does with a filter, whether
-a header reaches the server) was measured in separate PyQGIS sessions against the demo.
-[`verify.py`](verify.py) is narrower: it opens the same three layers with QGIS's own providers,
-headless, and asserts they load, count right and draw.
+[The provider check](verify.py) passed on QGIS 4.4.0 (Auckland) on macOS.
+It loads all three layers, checks the subway feature counts and a borough filter,
+and renders the subway map and terrain. CI runs the same check on QGIS 4.4 and 3.44 LTR.
+
+The screenshots and the separate checks of request headers and server-side filtering
+use QGIS 4.2.1 (Belém do Pará) on macOS.
 
 ![QGIS 4.2 with the NYC subway stations and lines from the GeoLens demo in the Layers panel and on the map](../assets/qgis-window.jpg)
 

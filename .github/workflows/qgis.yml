@@ -22,18 +22,15 @@ jobs:
     name: QGIS ${{ matrix.qgis }} providers vs live demo
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # The release qgis/README.md walks through (4.2, Qt6) and the current
-    # long-term release (3.44 LTR, Qt5), each pinned by digest so a run is
-    # reproducible and a bump is a reviewed change. To move one:
-    # `docker buildx imagetools inspect qgis/qgis:<tag>` prints the index digest
-    # to paste here. When QGIS names its next long-term release, move the LTR row.
+    # Pin both images by digest. To check a new tag, read the index digest
+    # from `docker buildx imagetools inspect qgis/qgis:<tag>`.
     strategy:
       fail-fast: false
       matrix:
         include:
-          - qgis: "4.2"
-            key: "4.2"
-            image: qgis/qgis:4.2.3@sha256:8996496c15887a8fae0da05fa38103093ddbf104525bcbd67bf733a914fb1444
+          - qgis: "4.4"
+            key: "4.4"
+            image: qgis/qgis:4.4.0@sha256:193cda86c4eb89d39c3dc7adcdeb60500908eb9baa87b3939e20ed04707cc514
           - qgis: "3.44 LTR"
             key: "3.44-ltr"
             image: qgis/qgis:3.44.15@sha256:bacafbaf899bb2af5d99dd8a138e0438733aac252ddd5f29d089ad34641bb059
