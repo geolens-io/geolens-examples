@@ -26,7 +26,9 @@ python3 -m http.server 8000
 ```
 
 Open [the local gallery](http://localhost:8000/) or [the subway map](http://localhost:8000/maplibre/features.html).
-Click a station to see its attributes. Each browser example is a single HTML file with no build step.
+Click a station to see its attributes. Browser examples need no build step.
+If you copy [the COPC viewer](copc/), keep its WebAssembly decoder and license beside the HTML.
+The [static PMTiles page](maplibre/pmtiles.html) needs its [tile archive](maplibre/subway-lines.pmtiles) too.
 
 **Python quickstart**
 
@@ -57,7 +59,7 @@ Select a task to see the source code. **Live** opens the working example.
 | OpenLayers | [Load XYZ raster tiles across origins](openlayers/imagery.html) | [Live](https://geolens-io.github.io/geolens-examples/openlayers/imagery.html) |
 | ArcGIS Maps SDK | [Connect an `OGCFeatureLayer`](arcgis-js/features.html) | [Live](https://geolens-io.github.io/geolens-examples/arcgis-js/features.html) |
 | ArcGIS Maps SDK | [Use a `WebTileLayer` URL template](arcgis-js/imagery.html) | [Live](https://geolens-io.github.io/geolens-examples/arcgis-js/imagery.html) |
-| MapLibre | [Stream classified LiDAR from a COPC file](copc/autzen.html) | [Live](https://geolens-io.github.io/geolens-examples/copc/autzen.html) |
+| deck.gl and MapLibre | [Read a classified LiDAR overview from a COPC file](copc/autzen.html) | [Live](https://geolens-io.github.io/geolens-examples/copc/autzen.html) |
 | CesiumJS | [Explore Amsterdam buildings in 3D Tiles](tiles3d/amsterdam.html) | [Live](https://geolens-io.github.io/geolens-examples/tiles3d/amsterdam.html) |
 
 ### Search and embeds

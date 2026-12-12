@@ -290,11 +290,10 @@
       The integration is a URL.
     </p>
     <p class="lede">
-      So the client library never has to know what GeoLens is. Every browser and Python example
-      here is <strong>one file</strong> that reads the public demo anonymously, with no key and no
-      build step. Most need no GeoLens library at all; the three marked <em>SDK</em> use one to show
-      what the catalog knows that a URL cannot. The <em>CLI</em> card is the exception: publishing
-      writes to a catalog, so it runs against your own instance with a credential.
+      The browser and Python examples read the public demo without a key or a build step.
+      Each fits in <strong>one source file</strong>. If you copy the static PMTiles or COPC example,
+      keep the tile archive or decoder beside the page. Publishing with the <em>CLI</em> requires
+      your own instance and a key.
     </p>
     <div class="surfaces">
       <div>
@@ -523,9 +522,9 @@
       datasets: [STATIONS],
     },
     {
-      audience: "web-developer", group: "3d", tool: "MapLibre GL JS 6 + maplibre-gl-lidar 0.17",
-      title: "COPC point cloud in MapLibre",
-      blurb: "The page finds Autzen Stadium in the catalog, then passes its COPC URL to the LiDAR control. The browser reads byte ranges from GeoLens as the view moves.",
+      audience: "web-developer", group: "3d", tool: "MapLibre GL JS 6 + deck.gl 9.4",
+      title: "Autzen Stadium in classified LiDAR",
+      blurb: "Read the first three levels of the stadium’s COPC file with byte ranges. The local laz-perf decoder unpacks the points for deck.gl. Hover to identify a point’s class.",
       tag: "COPC", kind: "vector",
       address: "/api/datasets/{id}/copc/{attempt}/data.copc.laz",
       thumb: "assets/copc-autzen.jpg",
