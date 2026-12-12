@@ -26,7 +26,7 @@ query parameters are checked and serialized for you. The page uses four calls:
 | `createGeolensClient` | base URL and auth, once |
 | `collectionItemsCollectionsDatasetsItemsGet` | query the catalog (OGC API Records) |
 | `getDatasetCollectionCollectionsDatasetIdGet` | one dataset's collection document |
-| `getCollectionItemsCollectionsDatasetIdItemsGet` | a single feature, for its attribute names |
+| `getCollectionQueryablesCollectionsDatasetIdQueryablesGet` | filterable fields and declared types |
 
 Generated calls resolve to `{ data, error, response }` rather than throwing, so
 a 404 is a value you branch on. That contract begins once bytes come back. A
@@ -46,7 +46,7 @@ the license, a quality score, an update frequency, and freshness and health
 fields fed by source checks. The panel is a straight render of those fields.
 
 The panel is built with `textContent` rather than `innerHTML`, and only
-`http(s)` links become clickable. Catalog fields are strings someone typed, so
+concrete `http(s)` links become clickable. You can copy tile templates as text. Catalog fields are strings someone typed, so
 on an instance where your users can create datasets, a title or publisher name
 is untrusted input.
 
@@ -68,10 +68,10 @@ The alternative is what most integrations do: hardcode
 table name, the `data.` schema prefix, and a URL shape the server owns, none of
 which are yours to guess and any of which can change under you.
 
-**Attribute schema without downloading the data.** `include_geometry=false` with
-`limit=1` returns one feature stripped of its geometry, a few hundred bytes,
-enough to list field names and types. The catalog counts columns; this is what
-they are called.
+**Queryable fields.** The panel reads names and types from the collection's
+[queryables](https://docs.getgeolens.com/guides/api/ogc/#ogc-api---features).
+An empty dataset still has a schema, and a null first value tells you nothing
+about a column's type.
 
 ## Loading an npm package with no build step
 
@@ -130,7 +130,7 @@ Records items endpoint are the same search behind two doors, the SDK types
 both, and the Records door works against releases older than 1.14.1 too. From
 Node, or from a page the instance serves itself, the native routes are
 available too. `/datasets/{id}` in particular returns `column_info`, the
-column-level schema this page infers from a sample feature instead.
+stored column metadata. This example lists the live queryable fields.
 
 ## Authentication
 

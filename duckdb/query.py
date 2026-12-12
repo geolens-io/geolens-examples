@@ -20,8 +20,8 @@ Point it somewhere else with arguments or environment variables:
 
 What it does: reads one dataset as GeoParquet and another over OGC API -
 Features, joins the two in a single SQL statement, and prints which services
-run past each station. Nothing is downloaded to disk and no database is
-created; DuckDB reads both sources over HTTP as it evaluates the query.
+run past each station. Public reads stream over HTTP. Authenticated reads
+use temporary files. The database stays in memory.
 
 The point of the example is that GeoLens has two read surfaces with different
 shapes, and DuckDB can treat both as tables:
@@ -42,8 +42,13 @@ database that DuckDB already reads.
 from __future__ import annotations
 
 import os
+import shutil
 import sys
+import urllib.request
 import uuid
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
 
 import duckdb
 
@@ -146,25 +151,13 @@ STATIONS_GEOJSON = (
     f"{BASE_URL}/api/collections/{STATIONS_ID}/items?f=json&limit={PAGE_SIZE}"
 )
 
-# For a private instance, one secret covers both reads:
-#
-#     CREATE SECRET geolens (
-#         TYPE http,
-#         SCOPE 'https://geolens.example.com',
-#         EXTRA_HTTP_HEADERS MAP{'X-Api-Key': '...'}
-#     );
-#
-# ST_Read is GDAL, so the obvious guess is GDAL's own GDAL_HTTP_HEADERS
-# variable. It does nothing here: DuckDB's spatial extension serves https to
-# GDAL through DuckDB's own filesystem, so the secret reaches both reads and
-# the GDAL variable reaches neither. Measured against the demo on 2026-08-19.
-#
-# Worth knowing before you debug one: neither read says "401". read_parquet
-# reports a refused credential as `HTTP Error: ... (HTTP 0 Internal Server
-# Error)`, and ST_Read as `IO Error: Could not open GDAL dataset at: <url>`.
-# Both mean the same thing. If a read that works signed out starts failing
-# either of those ways once you add a key, the key is wrong, not the server.
-API_KEY = os.environ.get("GEOLENS_API_KEY")
+# A key inherited from the shell must never go to the public demo.
+instance = urlsplit(BASE_URL)
+if instance.scheme not in ("http", "https") or not instance.hostname or instance.username is not None:
+    raise ValueError("Use an HTTP(S) instance URL without credentials")
+API_KEY = None
+if instance.hostname.rstrip(".") != "demo.getgeolens.com":
+    API_KEY = os.environ.get("GEOLENS_API_KEY") or None
 
 # --------------------------------------------------------------------------
 # Coordinate reference systems
@@ -247,12 +240,6 @@ def connect() -> duckdb.DuckDBPyConnection:
     # EPSG:4326 axis order as lat/lon and swaps them. DuckDB 2.0 raises an
     # error when it is unset.
     con.execute("SET geometry_always_xy = true;")
-    if API_KEY:
-        con.execute(
-            "CREATE SECRET geolens (TYPE http, SCOPE $scope, "
-            "EXTRA_HTTP_HEADERS MAP{'X-Api-Key': $key});",
-            {"scope": BASE_URL, "key": API_KEY},
-        )
     return con
 
 
@@ -322,6 +309,23 @@ def measured(con: duckdb.DuckDBPyConnection, *statements) -> str:
 
 def main() -> int:
     print(f"Reading {BASE_URL} ...")
+    if not API_KEY:
+        return query(LINES_PARQUET, STATIONS_GEOJSON)
+
+    # DuckDB forwards custom HTTP headers on redirects, even across origins.
+    # Keep the key in urllib and give DuckDB only local paths.
+    with TemporaryDirectory() as directory:
+        lines = Path(directory) / "lines.parquet"
+        stations = Path(directory) / "stations.geojson"
+        for url, path in ((LINES_PARQUET, lines), (STATIONS_GEOJSON, stations)):
+            request = urllib.request.Request(url, headers={"User-Agent": "geolens-examples/duckdb"})
+            request.add_unredirected_header("X-Api-Key", API_KEY)
+            with urllib.request.urlopen(request, timeout=60) as response, path.open("wb") as output:
+                shutil.copyfileobj(response, output)
+        return query(str(lines), str(stations))
+
+
+def query(lines: str, stations: str) -> int:
     con = connect()
 
     # ----------------------------------------------------------------------
@@ -345,7 +349,7 @@ def main() -> int:
         (
             "CREATE TABLE service_names AS "
             "SELECT DISTINCT service FROM read_parquet($url)",
-            {"url": LINES_PARQUET},
+            {"url": lines},
         ),
     )
     services = con.execute("SELECT count(*) FROM service_names").fetchone()[0]
@@ -368,7 +372,7 @@ def main() -> int:
                ST_Transform(geometry, '{SOURCE_CRS}', '{METRIC_CRS}') AS geom
         FROM read_parquet($url)
         """,
-        {"url": LINES_PARQUET},
+        {"url": lines},
     )
 
     # ST_Read hands the URL to GDAL, which reads it as GeoJSON. Pass the plain
@@ -391,7 +395,7 @@ def main() -> int:
                ST_Transform(geom, '{SOURCE_CRS}', '{METRIC_CRS}') AS geom
         FROM ST_Read($url)
         """,
-        {"url": STATIONS_GEOJSON},
+        {"url": stations},
     )
 
     geometry_cost = measured(con, load_lines, load_stations)
@@ -429,7 +433,7 @@ def main() -> int:
         FROM stations
     """)
 
-    busiest = con.sql(f"""
+    busiest = con.sql("""
         SELECT s.stop_name,
                s.borough,
                s.daytime_routes,
@@ -485,14 +489,17 @@ def main() -> int:
     print(f"  stations            {n_stations:>10,}   OGC API - Features, one page of {PAGE_SIZE}")
     print(f"  joined within       {NEAR_M:>10} m  measured in {METRIC_CRS}")
     print()
-    print("  over the wire, as DuckDB logged it")
-    print(f"    naming one column   {catalog_cost}")
-    print(f"    naming the geometry {geometry_cost}")
-    print("    Ranged reads are the interesting case: on a warm export the query")
-    print("    that never names the geometry pulls under 25 KB of 3.3 MB.")
-    print("    They need a length to range into, and only an export GeoLens")
-    print("    has already built answers HEAD with one, so a cold artifact")
-    print("    reads whole and the first run of the day can show either.")
+    if API_KEY:
+        print("  Downloaded both private files in full before running SQL.")
+    else:
+        print("  over the wire, as DuckDB logged it")
+        print(f"    naming one column   {catalog_cost}")
+        print(f"    naming the geometry {geometry_cost}")
+        print("    Ranged reads are the interesting case: on a warm export the query")
+        print("    that never names the geometry pulls under 25 KB of 3.3 MB.")
+        print("    They need a length to range into, and only an export GeoLens")
+        print("    has already built answers HEAD with one, so a cold artifact")
+        print("    reads whole and the first run of the day can show either.")
     print()
     print(f"  {'':<26}{'past':>5} {'no stop':>8}  stops here")
     for stop_name, borough, routes, runs_past, no_stop in busiest:

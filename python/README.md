@@ -1,14 +1,13 @@
 # Python: read a GeoLens catalog
 
-Four single-file scripts. They run with one command and nothing
-installed, because their dependencies live in a
-[PEP 723](https://peps.python.org/pep-0723/) header that uv reads:
+Run any script with [uv](https://docs.astral.sh/uv/). It reads the inline
+dependencies and creates a temporary environment.
 
 | script | route | use it when |
 | --- | --- | --- |
 | [`analyze.py`](analyze.py) | OGC API - Features over plain HTTP | the client has to be a standards client, or the language is not Python |
 | [`sdk-catalog.py`](sdk-catalog.py) | the [`geolens`](https://pypi.org/project/geolens/) package ([Python SDK guide](https://docs.getgeolens.com/guides/sdk/python/)) | the language *is* Python and you want typed models |
-| [`dcat-harvest.py`](dcat-harvest.py) | the DCAT 3 and GeoDCAT-AP feeds ([catalog feeds](https://docs.getgeolens.com/guides/api/ogc/#dcat-catalog-feeds)) | you are building a harvester, or feeding a portal that reads DCAT |
+| [`dcat-harvest.py`](dcat-harvest.py) | the DCAT 3, GeoDCAT-AP and DCAT-US 3.0 feeds ([catalog feeds](https://docs.getgeolens.com/guides/api/ogc/#dcat-catalog-feeds)) | you are building a harvester, or feeding a portal that reads DCAT |
 | [`stories-dashboards.py`](stories-dashboards.py) | the `geolens` package: stories, maps and the aggregate route | you want the numbers behind a [dashboard](https://docs.getgeolens.com/guides/user/dashboards/) |
 
 The docs weigh those routes against the CLI and the MCP server under
@@ -20,6 +19,11 @@ uv run sdk-catalog.py
 uv run dcat-harvest.py
 uv run stories-dashboards.py
 ```
+
+The scripts contact the demo anonymously, even if your shell has a key.
+For private data, set `GEOLENS_INSTANCE` to the site root and supply
+`GEOLENS_API_KEY` through your environment. Use the final URL so requests
+need no redirects. See [API keys](https://docs.getgeolens.com/guides/api/auth/#api-keys).
 
 ## analyze.py: measure a network with GeoPandas
 
@@ -102,12 +106,8 @@ machine on the public internet, and it occasionally answers 502 or times out wit
 nothing wrong at either end. Those get three attempts with a widening gap. A 4xx
 gets none: retrying a bad request only asks the same wrong question again.
 
-**Private datasets take an API key in a header.** Set `GEOLENS_API_KEY` and the
-script sends `X-Api-Key`. GeoLens still accepts `?api_key=` in the query string, but
-that lane is deprecated, because a credential in a URL lands in access logs and in
-every proxy log along the way. It survives only for clients that cannot set headers,
-such as XYZ tile URLs pasted into desktop GIS. A *wrong* key returns 401 even for a
-public dataset, so an unset variable is safer than a stale one.
+**Pagination stays on your instance.** With a key set for your instance, the
+script rejects cross-origin next links and redirects.
 
 **Measurements happen in a projected CRS.** Lengths taken on EPSG:4326 are in
 degrees and mean nothing. The script reprojects to UTM 18N once, then everything
@@ -187,8 +187,9 @@ and 32,186 rows. Pulling a whole dataset down to throw most of it away is the
 usual way this goes wrong, and one argument avoids it. From GeoLens 1.16.0 the
 OGC items route evaluates the same text as CQL2 (`filter=`, with `filter-lang`
 defaulting to `cql2-text`), so the script counts the slice there first with
-`limit=1` and checks that `numberMatched` agrees with what the export handed
-over. `format_` also takes `gpkg`, `parquet`, `shp`, `csv`, `fgb` and `pmtiles`, and
+`limit=1`. It checks exact counts against the export and labels
+[estimated counts](https://docs.getgeolens.com/guides/api/ogc/#ogc-api---features)
+when the response carries `X-GeoLens-Number-Matched: estimated`. `format_` also takes `gpkg`, `parquet`, `shp`, `csv`, `fgb` and `pmtiles`, and
 `kml` and `kmz` on a server at v1.33.0 or newer; the
 [export formats table](https://docs.getgeolens.com/guides/user/exports/#export-formats)
 is the full list.
@@ -203,24 +204,13 @@ there.
 so the reason is `response.parsed.detail`, an attribute rather than a blob of JSON
 you decode by hand at the call site.
 
-**An unrecognised API key is refused, not ignored.** Set `GEOLENS_API_KEY` and the
-SDK sends `X-API-Key`; it has no way at all to put a key in the query string. A key
-GeoLens cannot resolve answers 401 on all four of these endpoints, so a stale key
-stops the script instead of quietly handing it the public subset. Sending no key is
-anonymous and still reads public data. Measured against the demo (v1.14.0) on
-2026-08-18. Instances older than v1.14.0 discard the bad key here and answer 200, so
-there a private dataset can seem to have vanished when the key is the problem.
-
 ## dcat-harvest.py: read the catalog as DCAT
 
-Fetches `/api/datasets/dcat/` and `/api/datasets/geodcat-ap/`, checks that both
-list the same datasets, and prints what a harvester cares about first: how many
-datasets there are, which licences they carry, and which download formats each
-one offers. Since GeoLens 1.36.0 a licence is a node with an `rdfs:label` for a
-named licence or an `@id` for a URL, and the script reads either. It uses only
-the standard library, because a DCAT feed is JSON-LD and this reads it as JSON.
-Use `rdflib` when you need the graph. The feeds are
-documented under [catalog feeds](https://docs.getgeolens.com/guides/api/ogc/#dcat-catalog-feeds).
+The script pages through all three [catalog feeds](https://docs.getgeolens.com/guides/api/ogc/#dcat-catalog-feeds)
+and compares dataset identifiers. DCAT-US 3.0 uses `dataset` and `identifier`
+where the other two feeds use `dcat:dataset` and `dcterms:identifier`.
+It tallies licences and download formats from the DCAT 3 feed with the
+Python standard library.
 
 ```
 Reading https://demo.getgeolens.com ...
@@ -230,6 +220,7 @@ Reading https://demo.getgeolens.com ...
   catalog             GeoLens Dataset Catalog
   DCAT 3 datasets       42
   GeoDCAT-AP            42   same identifiers
+  DCAT-US 3.0           42   same identifiers
 
   licences            22 distinct, most common
        8  Open Data Commons PDDL 1.0
@@ -259,16 +250,14 @@ Reading https://demo.getgeolens.com ...
 ```
 
 The demo's CDN answers 403 to urllib's default `User-Agent`, so the script sends
-its own. The feeds only list datasets the caller may read: set `GEOLENS_API_KEY`
-to see a private instance's.
+its own.
 
 ## stories-dashboards.py: recompute a dashboard
 
-Lists the published stories, picks the dashboard with the most widgets, and
-reads its `dashboard_config`. A widget stores a layer, a column and a
-statistic, not a number, so the script turns the "Parcels" indicator into an
-aggregate `count`, the area indicator into `stats`, and the zoning pie chart into
-`value_counts`, then checks that the chart's groups add up to the indicator.
+The script pages through published stories and maps. It picks the largest dashboard
+with a count indicator and a count chart on the same unfiltered layer. It skips widgets
+with saved filters or a scope tied to the map view. On the demo it checks that the
+zoning groups add up to the parcel count and computes land area with `stats`.
 Request bodies come from the generated models, which follow the
 [aggregate operation](https://docs.getgeolens.com/guides/api/reference/operations/aggregate_endpoint_datasets__dataset_id__aggregate__post/)
 in the API reference.
@@ -290,7 +279,7 @@ Reading https://demo.getgeolens.com ...
      7 widgets  Earthquake Dashboard: USGS M2.5+ Snapshot
      5 widgets  Manhattan Skyline Dashboard
 
-  recomputed from the config of: Cambridge Open Data: Land and Zoning in Numbers
+  whole-layer widgets only (no filters or map bounds): Cambridge Open Data: Land and Zoning in Numbers
   Parcels                                                12,920   count
   Land area of all parcels (sq ft)                  153,763,515   stats
   Parcels by zoning district: first 6 groups of join_zone_type
@@ -302,18 +291,15 @@ Reading https://demo.getgeolens.com ...
          166  BA-1
        1,628  other
 
-  Trees by site type (Cambridge Open Data: Street Tree Operations), column sitetype
-    default             '' 2,481   null 18
-    blank_text_as_null  null 2,499
+  Entire dataset: Cambridge Street Trees, column sitetype
+    default             '' 2,482   null 18
+    blank_text_as_null  null 2,500
 --------------------------------------------------------------
 ```
 
-The last block is `blank_text_as_null`, new in GeoLens v1.31.0. Without it a
-text column's empty strings and its NULLs are two groups in a chart; with it they
-are one. The script scans every dashboard chart for a column where that
-matters, so it names no map or dataset id. Of the routes it calls, only the maps
-list lacks the wildcard CORS header that lets any origin read anonymously (see
-[Browser clients and CORS](https://docs.getgeolens.com/guides/api/auth/#browser-clients-and-cors)).
+The final comparison uses the entire dataset. It takes a column name from a
+chart and queries it twice to show how `blank_text_as_null` combines empty
+strings and nulls. The chart itself may cover a smaller area.
 
 ## ogr2ogr one-liners
 
@@ -371,17 +357,15 @@ GDAL warns that the URL carries no `.gpkg` extension, then opens it anyway. Agai
 an instance older than v1.14.0, download first. A plain GET of the geojson URL above
 returns 10 MB in about 2.5 seconds.
 
-For a private dataset, pass the key as a header:
+For a private dataset, set `GEOLENS_INSTANCE` to the final URL of your own site
+and `DATASET_ID` to your collection ID. Check the host before running this
+command. GDAL sends the header to the URL you supply.
 
 ```bash
-ogr2ogr --config GDAL_HTTP_HEADERS "X-Api-Key: $GEOLENS_API_KEY" \
-  -f GPKG stations.gpkg \
-  "https://demo.getgeolens.com/api/collections/{id}/items?limit=2000"
+GDAL_HTTP_HEADERS="X-Api-Key: ${GEOLENS_API_KEY:?Set a read-only key}" \
+  ogr2ogr -f GPKG stations.gpkg \
+  "${GEOLENS_INSTANCE:?Set your private instance}/api/collections/${DATASET_ID:?Set a collection ID}/items?limit=2000"
 ```
-
-Confirmed that GDAL transmits the header, using a deliberately invalid key: the
-request came back 401 rather than succeeding anonymously. The authenticated path
-itself is untested here, since the demo datasets are public and need no key.
 
 ## Pinned versions
 

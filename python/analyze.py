@@ -31,6 +31,7 @@ import os
 import sys
 import time
 from collections import Counter
+from urllib.parse import urljoin, urlsplit
 
 import geopandas as gpd
 import httpx
@@ -87,12 +88,13 @@ ON_DEMO_DATA = (
 EXPECT_LINES = 29
 EXPECT_STATIONS = 496
 
-# Public datasets need no credentials. For a private dataset, send an API key
-# in the X-Api-Key header. GeoLens also accepts ?api_key= in the query string,
-# but that lane is deprecated: a credential in a URL gets written to access
-# logs and every proxy log in between. It survives only for clients that
-# cannot set headers, such as XYZ tile URLs pasted into desktop GIS.
-API_KEY = os.environ.get("GEOLENS_API_KEY")
+# A key inherited from the shell must never go to the public demo.
+instance = urlsplit(BASE_URL)
+if instance.scheme not in ("http", "https") or not instance.hostname or instance.username is not None:
+    raise ValueError("Use an HTTP(S) instance URL without credentials")
+API_KEY = None
+if instance.hostname.rstrip(".") != "demo.getgeolens.com":
+    API_KEY = os.environ.get("GEOLENS_API_KEY") or None
 
 # One page of features. The demo collections are small (29 lines, 496
 # stations), so a single request of this size covers them, but never rely on
@@ -169,6 +171,8 @@ def fetch_collection(client: httpx.Client, collection_id: str) -> gpd.GeoDataFra
     seen: set[str] = set()
 
     while url:
+        if API_KEY and urlsplit(url)[:2] != instance[:2]:
+            raise ValueError("Refusing to send the API key to another origin")
         if url in seen:
             raise RuntimeError(f"pagination loop: {url} was served twice")
         seen.add(url)
@@ -180,7 +184,7 @@ def fetch_collection(client: httpx.Client, collection_id: str) -> gpd.GeoDataFra
             )
         features.extend(payload["features"])
         url = next(
-            (link["href"] for link in payload.get("links", []) if link["rel"] == "next"),
+            (urljoin(url, link["href"]) for link in payload.get("links", []) if link["rel"] == "next"),
             None,
         )
 
@@ -272,7 +276,7 @@ def main() -> int:
     print(f"Reading {BASE_URL} ...")
 
     headers = {"X-Api-Key": API_KEY} if API_KEY else {}
-    with httpx.Client(timeout=60.0, headers=headers, follow_redirects=True) as client:
+    with httpx.Client(timeout=60.0, headers=headers, follow_redirects=not API_KEY) as client:
         lines = fetch_collection(client, LINES_ID)
         stations = fetch_collection(client, STATIONS_ID)
 

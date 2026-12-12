@@ -340,13 +340,8 @@
   // they live; the ?v=&pv= on the end is the cache key the server put there,
   // so pass the href through unchanged instead of rebuilding it.
   //
-  // From GeoLens 1.16.1 an item imported by reference from another STAC
-  // catalog, like the Sentinel-2 scenes here, also keeps that catalog's `data`
-  // asset: the original COG, where it already lives. That COG is what the rest
-  // of the usual STAC workflow reads (a pixel window, an index), and
-  // leafmap/samgeo.ipynb reads it. An uploaded raster's other assets depend on
-  // whether the instance stores files locally or on S3; the STAC section of
-  // the docs linked at the top lists them.
+  // leafmap/samgeo.ipynb checks the source COG link in the data asset.
+  // Its optional segmentation step uses the rendered tiles shown here.
   const clearRaster = () => {
     if (map.getLayer("item-raster")) map.removeLayer("item-raster");
     if (map.getSource("item-raster")) map.removeSource("item-raster");

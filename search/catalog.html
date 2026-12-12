@@ -66,14 +66,10 @@
 <body>
 <div id="panel">
   <h1>Semantic + spatial catalog search</h1>
-  <p class="lede">Describe the data you want. The catalog matches on meaning, not
-    on words in the title. Tick the box to also constrain by what the map shows.</p>
-  <p class="lede">Meaning-based matching is on for the demo. A self-hosted instance
-    needs Semantic Search turned on under Admin &gt; Settings &gt; AI
-    (<a href="https://docs.getgeolens.com/guides/admin/settings/#enabling-semantic-search">how to enable it</a>),
-    an embedding provider, and a backfill of existing records; without those,
-    the same <code>q</code> runs a catalog text search and matches words, not
-    meaning.</p>
+  <p class="lede">Describe the data you want. Tick the box to limit results to the map view.</p>
+  <p class="lede">The demo combines text and <a href="https://docs.getgeolens.com/guides/admin/settings/#enabling-semantic-search">semantic search</a>.
+    Cards show literal matches in titles, descriptions and keywords. Other fields,
+    word forms and meaning can also affect the results. Large catalogs may report approximate totals.</p>
   <form id="form">
     <input id="q" type="search" value="every space rock ever recovered on this planet"
            aria-label="Search the catalog" />
@@ -109,19 +105,8 @@
   // own instance" in the README.
   const GEOLENS = "https://demo.getgeolens.com";
 
-  // `q` runs the query against embeddings the server keeps in pgvector, so it
-  // matches meaning: "every space rock ever recovered on this planet" returns the meteorite
-  // dataset with none of those words in its title. How much of the query
-  // survives literally in the rest of each hit's text is measured, not
-  // asserted: overlap() below prints it per record.
-  //
-  // That is the demo. On a self-hosted instance semantic search is off by
-  // default: the Semantic Search toggle under Admin > Settings > AI has to be
-  // on, an embedding provider configured, and existing records backfilled
-  // (https://docs.getgeolens.com/guides/admin/settings/#enabling-semantic-search).
-  // Until then the same `q` parameter runs a catalog text search, and a query
-  // like the one above matches only on words that appear in the record.
-  //
+  // The demo finds meteorites even when the phrase omits "meteorite".
+  // https://docs.getgeolens.com/guides/admin/settings/#enabling-semantic-search
   // Two URLs run that same query. `/api/search/datasets/?q=...` is the one the
   // SDKs and the MCP server call, and its own rel=self link points straight at
   // the OGC API Records items endpoint used below. This page calls the Records
@@ -208,11 +193,7 @@
 
   const round = (n) => Number(n).toFixed(1);
 
-  // The response carries no score, rank or distance field, so there is nothing
-  // to show as relevance and this page does not invent one. What it can say
-  // honestly is measured here, in the browser: how much of the query survives
-  // literally in the record's own text. Zero overlap on a top hit is the whole
-  // point of the embedding search, and it is worth seeing.
+  // The server does not tell us why it returned a particular record.
   const STOPWORDS = new Set(["the", "that", "and", "for", "with", "from", "into", "was", "were", "are"]);
   const overlap = (query, props) => {
     const terms = [...new Set((query.toLowerCase().match(/[a-z0-9]+/g) ?? []))]
@@ -222,8 +203,8 @@
       .join(" ").toLowerCase();
     const hit = terms.filter((t) => text.includes(t));
     return hit.length === 0
-      ? `none of the ${terms.length} query words appear in this record — matched on meaning alone`
-      : `${hit.length} of ${terms.length} query words in this record's text: ${hit.join(", ")}`;
+      ? "No literal overlap in title, description or keywords"
+      : `Literal matches in title, description or keywords: ${hit.join(", ")}`;
   };
 
   // Which layer, if any, this record can draw, taken from what it advertises
@@ -396,7 +377,7 @@
       const seen = new Set();
       const features = pages.flatMap((p) => p.features ?? []).filter((f) => f.id === undefined || (!seen.has(f.id) && seen.add(f.id)));
       // A record spanning both halves is in both responses. When every page
-      // came back whole, the unique count is the exact match count. When a
+      // came back whole, deduplicate the returned records. When a
       // half was cut at the page limit, the two totals overlap by an unknown
       // amount, so the page says "more" instead of putting a number on it.
       // numberMatched is optional in OGC API Features; a page that omits it
@@ -432,14 +413,13 @@
     // Cards first, status second, so a record this page cannot describe
     // fails before the status claims the new results are on screen.
     const cards = body.features.map((f) => card(f, query));
-    // numberMatched is the size of the result set; the features array is this
-    // page of it. They differ as soon as the catalog has more hits than `limit`.
-    const where = bbox ? ", inside the current view" : "";
-    summary = body.numberMatched === null
-      ? `${body.numberReturned} shown; ${body.split ? "there may be more" : "more matched"}${where}`
-      : body.numberMatched === body.numberReturned
-        ? `${body.numberMatched} record(s) matched${where}`
-        : `${body.numberReturned} of ${body.numberMatched} matched${where}`;
+    const where = bbox ? " inside the current view" : "";
+    summary = `${body.numberReturned} shown${where}`;
+    if (body.numberMatched === null) {
+      summary += body.split ? " · more results possible" : " · more results available";
+    } else if (body.numberMatched !== body.numberReturned) {
+      summary += ` · ${body.numberMatched} reported matches (may be approximate)`;
+    }
     status.className = "";
     status.textContent = summary;
     results.replaceChildren(...cards);
