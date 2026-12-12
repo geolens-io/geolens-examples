@@ -39,10 +39,16 @@ try {
 
   const search = await browser.newPage();
   try {
-    await search.route("**/api/collections/datasets/items?*", (route) => route.fulfill({
-      json: { features: [{ id: "one", properties: { title: "Subway" } }], numberMatched: 200 },
-    }));
+    await search.route("**/api/collections/datasets/items?*", (route) => {
+      // Only the submitted query should produce the card we wait for.
+      const query = new URL(route.request().url()).searchParams.get("q");
+      if (query !== "subways") return route.fulfill({ json: { features: [], numberMatched: 0 } });
+      return route.fulfill({
+        json: { features: [{ id: "one", properties: { title: "Subway" } }], numberMatched: 200 },
+      });
+    });
     await search.goto(`${BASE}/search/catalog.html`);
+    await search.locator("#status").filter({ hasText: /^0 shown$/ }).waitFor({ timeout: 10000 });
     await search.locator("#q").fill("subways");
     await search.locator("#q").press("Enter");
     await search.getByText(/No literal overlap in title, description or keywords/).waitFor({ timeout: 10000 });
