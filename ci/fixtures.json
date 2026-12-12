@@ -24,6 +24,15 @@
       "itemType": "feature",
       "geometryType": "MultiPoint",
       "minNumberMatched": 400,
+      "vectorTile": {
+        "path": "/api/tiles/data.nyc_subway_stations_mta/",
+        "probe": "14/4824/6157.pbf",
+        "contentTypes": [
+          "application/x-protobuf",
+          "application/vnd.mapbox-vector-tile"
+        ],
+        "grep": "nyc_subway_stations_mta"
+      },
       "export": {
         "format": "pmtiles",
         "contentType": "application/vnd.pmtiles",
@@ -63,6 +72,19 @@
         ],
         "grep": "nyc_subway_lines_mta"
       }
+    },
+    "manhattanBuildings": {
+      "title": "Manhattan Building Heights",
+      "vectorTile": {
+        "path": "/api/tiles/data.manhattan_building_heights/",
+        "probe": "14/4824/6157.pbf",
+        "contentTypes": [
+          "application/x-protobuf",
+          "application/vnd.mapbox-vector-tile"
+        ],
+        "grep": "manhattan_building_heights"
+      },
+      "why": "maplibre/saved-style.html loads the extruded buildings from the Manhattan map alongside the subway lines and stations."
     },
     "matterhornDem": {
       "title": "swissALTI3D Matterhorn DEM (2m mosaic)",
@@ -194,7 +216,7 @@
           "id": "11d1723c-b164-48dd-9c40-21577e28cc94"
         }
       ],
-      "why": "index.html links these under 'See what GeoLens itself builds', the last four as map dashboards; no example loads them, so the browser sweep would never notice a reset dropping one."
+      "why": "The gallery links these maps, the last four as dashboards. maplibre/saved-style.html loads the Manhattan map by ID."
     },
     "showcaseStories": {
       "title": "Published stories the gallery links and embed/story.html frames",

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>GeoLens + MapLibre: saved map style</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <link href="https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-S+OnE5M4U3Qc2nR0RgljGrVs06xqfRg8L7uFk/pOF5+sRuSDG4oKkqKZmFrx7w09" crossorigin="anonymous" />
+  <style>
+    html, body, #map { margin: 0; height: 100%; }
+    #map { background: #101418; }
+    #hud { position: absolute; z-index: 2; left: 10px; bottom: 36px; right: 10px; max-width: 44ch; padding: 8px 11px; border-radius: 6px; background: rgba(11, 14, 18, .82); color: #e6edf3; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    #hud p { margin: 3px 0 0; font-size: 12px; color: #b9c5d2; }
+    #hud a { color: #4da3ff; }
+    #hud .err { color: #ff9d9d; }
+    @media (max-width: 720px) {
+      #hud { top: 10px; right: 58px; bottom: auto; }
+      #hud a { display: inline-block; padding: 4px 0; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "integrity": {
+        "https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs": "sha384-pghUwrZY2q/5xc+bZCYbeUP4JsNuZEmG8j+ZvzJMC1DOy3Rdj5AhRNThLRAiEjSb"
+      }
+    }
+  </script>
+</head>
+<body>
+<div id="map"></div>
+<div id="hud">
+  <strong>Manhattan from a saved map style</strong>
+  <p id="status" role="status">Loading the Manhattan skyline from GeoLens…</p>
+  <p>Buildings by era, subway lines and stations</p>
+  <p><a href="https://demo.getgeolens.com/maps/146eddc1-30af-4c8e-aa6f-a6569e663823">Original map</a> · <a href="../index.html">Gallery</a> · <a href="https://github.com/geolens-io/geolens">GeoLens on GitHub</a> · <a href="https://github.com/geolens-io/geolens-examples/blob/main/maplibre/saved-style.html">Source</a></p>
+</div>
+<script type="module">
+  import * as maplibregl from "https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs";
+
+  const GEOLENS = "https://demo.getgeolens.com";
+  const MAP_ID = "146eddc1-30af-4c8e-aa6f-a6569e663823";
+
+  const status = document.getElementById("status");
+  function fail(message) {
+    status.className = "err";
+    status.textContent = message;
+    console.error(message);
+  }
+
+  try {
+    // Let MapLibre fetch the style on each load so the signed tile URLs are fresh.
+    // https://docs.getgeolens.com/guides/user/exports/#maplibre-gl-js
+    const map = new maplibregl.Map({
+      container: "map",
+      style: `${GEOLENS}/api/maps/${MAP_ID}/style.json`,
+    });
+    map.addControl(new maplibregl.NavigationControl());
+
+    // A failed tile can still be followed by the map's load event.
+    map.once("load", () => {
+      if (!status.classList.contains("err")) status.textContent = "";
+    });
+    map.on("error", () => {
+      fail("Could not load the saved style or one of its resources. Reload for fresh tile URLs and check that the map is public.");
+    });
+  } catch (error) {
+    if (!(error instanceof maplibregl.GPUInitializationError)) throw error;
+    fail("This map needs WebGL2. Check that hardware acceleration is on.");
+  }
+</script>
+</body>
+</html>

@@ -492,6 +492,17 @@
       datasets: [LINES],
     },
     {
+      audience: "web-developer", group: "tiles", tool: "MapLibre GL JS 6",
+      title: "Manhattan from a saved map style",
+      blurb: "Pass one style URL to MapLibre to draw Manhattan’s buildings by era, with subway lines and stations. Reload the page to get fresh tile signatures.",
+      tag: "Style", kind: "vector",
+      address: "/api/maps/{id}/style.json",
+      thumb: "assets/maplibre-saved-style.jpg",
+      live: "maplibre/saved-style.html", source: "maplibre/saved-style.html",
+      docs: ["Original map", "https://demo.getgeolens.com/maps/146eddc1-30af-4c8e-aa6f-a6569e663823"],
+      datasets: [LINES, STATIONS],
+    },
+    {
       audience: "web-developer", group: "tiles", tool: "MapLibre GL JS 6 + pmtiles 4.5",
       title: "PMTiles: tiles from one static file",
       blurb: "A PMTiles export committed next to the page. The pmtiles protocol range-reads only the tiles in view, so after one export no tile server is involved at all.",

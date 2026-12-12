@@ -26,6 +26,20 @@
     "minDataResponses": 3
   },
   {
+    "path": "maplibre/saved-style.html",
+    "wait": 12000,
+    "requireUrls": [
+      "/api/maps/146eddc1-30af-4c8e-aa6f-a6569e663823/style.json",
+      "/api/maps/sprites/geolens",
+      "/api/tiles/data.manhattan_building_heights/",
+      "/api/tiles/data.nyc_subway_lines_mta/",
+      "/api/tiles/data.nyc_subway_stations_mta/"
+    ],
+    "minDataResponses": 12,
+    "minDistinctColors": 500,
+    "minInkFraction": 0.35
+  },
+  {
     "path": "maplibre/features.html",
     "wait": 8000,
     "requireUrls": [
