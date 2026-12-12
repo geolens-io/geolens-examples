@@ -115,6 +115,19 @@ jobs:
           path: ci/diagnostics/
           if-no-files-found: ignore
 
+  cdn:
+    name: CDN security advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check CDN pins against OSV
+        run: |
+          python3 ci/check-cdn-advisories.py --self-test
+          python3 ci/check-cdn-advisories.py ${{ github.event_name == 'pull_request' && '--warn-only' || '' }}
+
   python:
     name: Python examples
     runs-on: ubuntu-latest
@@ -217,7 +230,7 @@ jobs:
   # failure is already in front of whoever pushed.
   alarm:
     name: Track a red scheduled run
-    needs: [browser, python, mcp]
+    needs: [browser, python, mcp, cdn]
     if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
