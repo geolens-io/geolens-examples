@@ -9,6 +9,7 @@ dependencies and creates a temporary environment.
 | [`sdk-catalog.py`](sdk-catalog.py) | the [`geolens`](https://pypi.org/project/geolens/) package ([Python SDK guide](https://docs.getgeolens.com/guides/sdk/python/)) | the language *is* Python and you want typed models |
 | [`dcat-harvest.py`](dcat-harvest.py) | the DCAT 3, GeoDCAT-AP and DCAT-US 3.0 feeds ([catalog feeds](https://docs.getgeolens.com/guides/api/ogc/#dcat-catalog-feeds)) | you are building a harvester, or feeding a portal that reads DCAT |
 | [`stories-dashboards.py`](stories-dashboards.py) | the `geolens` package: stories, maps and the aggregate route | you want the numbers behind a [dashboard](https://docs.getgeolens.com/guides/user/dashboards/) |
+| [`stac-pixels.py`](stac-pixels.py) | STAC Item Search and a public cloud-optimized GeoTIFF | you want to sample satellite imagery over a study area |
 
 The docs weigh those routes against the CLI and the MCP server under
 [CLI vs SDK vs MCP vs raw API](https://docs.getgeolens.com/guides/sdk/#cli-vs-sdk-vs-mcp-vs-raw-api).
@@ -18,12 +19,13 @@ uv run analyze.py
 uv run sdk-catalog.py
 uv run dcat-harvest.py
 uv run stories-dashboards.py
+uv run stac-pixels.py
 ```
 
 The scripts contact the demo anonymously, even if your shell has a key.
-For private data, set `GEOLENS_INSTANCE` to the site root and supply
-`GEOLENS_API_KEY` through your environment. Use the final URL so requests
-need no redirects. See [API keys](https://docs.getgeolens.com/guides/api/auth/#api-keys).
+For scripts that support private data, set `GEOLENS_INSTANCE` to the final site
+root and supply `GEOLENS_API_KEY` through your environment.
+See [API keys](https://docs.getgeolens.com/guides/api/auth/#api-keys).
 
 ## analyze.py: measure a network with GeoPandas
 
@@ -302,6 +304,28 @@ The final comparison uses the entire dataset. It takes a column name from a
 chart and queries it twice to show how `blank_text_as_null` combines empty
 strings and nulls. The chart itself may cover a smaller area.
 
+## stac-pixels.py: sample Sentinel-2 imagery over New York Harbor
+
+`uv run stac-pixels.py` searches the demo's *Human World* collection by
+bounding box with `pystac-client`. It opens the matching item's `data` asset,
+a public Sentinel-2 true-color GeoTIFF from Element 84. The scene and its pixel
+values can change when the demo is reseeded.
+
+Rasterio projects the sample point from longitude and latitude into the CRS
+recorded in the GeoTIFF. It reads a 64×64-pixel window using HTTP byte ranges
+and reports the raw 8-bit values for each color band, excluding masked pixels.
+
+Output from the live demo on 2026-12-12, with the asset URL omitted here.
+
+```text
+STAC item bf1a8df1-5e8f-4f75-9547-038343f37a97 (Sentinel-2 TCI S2A_T18TWL_20260829T155705_L2A)
+64×64 pixels at (-74.045, 40.687) in EPSG:32618
+band   valid   min   max    mean
+red     4096    16   255   41.19
+green   4096    30   255   54.63
+blue    4096    13   255   43.90
+```
+
 ## ogr2ogr one-liners
 
 Verified against the live demo with GDAL 3.13.0.
@@ -375,7 +399,8 @@ the current releases on 2026-08-28; `sdk-catalog.py` pins `geolens==1.37.0`,
 the current release, and `geopandas==1.1.4`. `sdk-catalog.py` was re-run
 against the live demo (serving 1.37.0) on 2026-12-12.
 `requires-python = ">=3.11"` comes from matplotlib 3.11, the strictest
-floor of the set.
+floor for those two scripts. `stac-pixels.py` pins `pystac-client==0.9.1` and
+`rasterio==1.5.2`, which requires Python 3.12 or newer.
 
 Direct pins are not a lockfile. The transitive stack (shapely, pyproj, pandas,
 numpy, attrs) floats, so two runs a month apart resolve different builds

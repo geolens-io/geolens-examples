@@ -79,6 +79,7 @@ Select a task to see the source code. **Live** opens the working example.
 | `geolens` 1.37.0 | [Search, filter with CQL2 and export to GeoPandas](python/sdk-catalog.py) | `uv run python/sdk-catalog.py` |
 | Python | [Compare DCAT 3, GeoDCAT-AP and DCAT-US 3.0 feeds](python/dcat-harvest.py) | `uv run python/dcat-harvest.py` |
 | Python SDK | [List stories and recompute whole-layer dashboard counts](python/stories-dashboards.py) | `uv run python/stories-dashboards.py` |
+| pystac-client and Rasterio | [Sample Sentinel-2 pixels over New York Harbor](python/stac-pixels.py) | `uv run python/stac-pixels.py` |
 | DuckDB | [Join GeoParquet and GeoJSON in SQL](duckdb/query.py) | `uv run duckdb/query.py` |
 
 ### Notebooks
@@ -111,6 +112,7 @@ For smooth panning across a large dataset, start with [vector tiles](maplibre/ve
 
 - In a browser example, change `GEOLENS` or replace the embed URL. In Python, DuckDB and the notebooks,
   set `GEOLENS_INSTANCE` to the site root, such as `https://geolens.example.com`, without `/api`.
+  The [Sentinel-2 script](python/stac-pixels.py) uses the public demo and Element 84 imagery only.
 - Find your dataset IDs at `/api/collections`. Replace demo IDs, table names and share links.
   Adapt the example's fields, filters and map bounds to your data.
 - Check `/api/health` and match your clients to that release. Basic map examples target v1.13.0 or newer,
