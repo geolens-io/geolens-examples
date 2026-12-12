@@ -77,14 +77,22 @@ class Credentials(unittest.TestCase):
                     with self.subTest(host=host), self.assertRaisesRegex(ValueError, "hostname"):
                         example(path, f"https://{host}")
 
-    def test_foreign_next_link(self):
-        fetch = example("python/analyze.py", PRIVATE)["fetch_collection"]
-        first = {"features": [], "links": [{"rel": "next", "href": OTHER + "/items"}]}
-        send = Mock(return_value=httpx.Response(200, json=first))
-        with httpx.Client(transport=httpx.MockTransport(send)) as client:
-            with self.assertRaisesRegex(ValueError, "origin"):
-                fetch(client, "stations")
-        send.assert_called_once()
+    def test_next_link_origin(self):
+        fetch = example("python/analyze.py", "https://PRIVATE.example:443")["fetch_collection"]
+        for host in [PRIVATE, OTHER, PRIVATE + ":8443", "http://private.example"]:
+            first = {"features": [], "links": [{"rel": "next", "href": host + "/items"}]}
+            feature = {"geometry": {"type": "Point", "coordinates": [0, 0]}, "properties": {}}
+            send = Mock(side_effect=[
+                httpx.Response(200, json=first),
+                httpx.Response(200, json={"features": [feature]}),
+            ])
+            with self.subTest(host=host), httpx.Client(transport=httpx.MockTransport(send)) as client:
+                if host == PRIVATE:
+                    self.assertEqual(len(fetch(client, "stations")), 1)
+                else:
+                    with self.assertRaisesRegex(ValueError, "origin"):
+                        fetch(client, "stations")
+                    send.assert_called_once()
 
     def test_redirects_drop_key(self):
         for path in ["python/dcat-harvest.py", "duckdb/query.py"]:
@@ -101,14 +109,15 @@ class Credentials(unittest.TestCase):
 
     def test_notebook_asset_origin(self):
         for path in ["leafmap/quickstart.ipynb", "leafmap/samgeo.ipynb"]:
-            fetch = example(path, PRIVATE)["get_with_retry"]
+            fetch = example(path, "https://PRIVATE.example:443")["get_with_retry"]
             with patch("requests.get") as send:
                 send.return_value.is_redirect = False
                 fetch(PRIVATE + "/api")
                 self.assertEqual(send.call_args.kwargs["headers"]["X-Api-Key"], "dummy")
                 self.assertFalse(send.call_args.kwargs["allow_redirects"])
-                fetch(OTHER + "/tile")
-                self.assertFalse(send.call_args.kwargs.get("headers"))
+                for host in [OTHER, PRIVATE + ":8443", "http://private.example"]:
+                    fetch(host + "/tile")
+                    self.assertFalse(send.call_args.kwargs.get("headers"))
 
 
 class Catalog(unittest.TestCase):

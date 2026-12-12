@@ -141,6 +141,14 @@ def get_json(client: httpx.Client, url: str) -> dict:
     raise RuntimeError(f"{url} failed {ATTEMPTS} times, last {reason}")
 
 
+def origin(url: str):
+    parts = urlsplit(url)
+    if parts.username is not None:
+        raise ValueError("Use a URL without credentials")
+    port = parts.port if parts.port is not None else {"http": 80, "https": 443}.get(parts.scheme)
+    return parts.scheme, parts.hostname, port
+
+
 def fetch_collection(client: httpx.Client, collection_id: str) -> gpd.GeoDataFrame:
     """Read every feature of a collection into a GeoDataFrame.
 
@@ -173,7 +181,7 @@ def fetch_collection(client: httpx.Client, collection_id: str) -> gpd.GeoDataFra
     seen: set[str] = set()
 
     while url:
-        if API_KEY and urlsplit(url)[:2] != instance[:2]:
+        if API_KEY and origin(url) != origin(BASE_URL):
             raise ValueError("Refusing to send the API key to another origin")
         if url in seen:
             raise RuntimeError(f"pagination loop: {url} was served twice")

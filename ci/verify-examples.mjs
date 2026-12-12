@@ -1014,7 +1014,11 @@ async function runOnce(page, scratch, entry) {
   const failures = [];
   // Keep the initial paging and paint requirements independent of later loads.
   if (entry.path === "maplibre/features-viewport.html") {
-    await checkClusterZoom(page, scratch, entry);
+    try {
+      await checkClusterZoom(page, scratch, entry);
+    } catch (err) {
+      failures.push(`Cluster zoom check failed: ${err.message}`);
+    }
   }
   // Promise.allSettled snapshots its iterable, so a body read appended while
   // it is awaiting would never be waited on: with several ArcGIS /items
