@@ -157,7 +157,7 @@ jobs:
               "",
               "- [ ] Read the [CHANGELOG](https://github.com/geolens-io/geolens/blob/main/CHANGELOG.md)",
               f"      entries after {since}, up to {released}, for anything an example, a README or a",
-              "      comment claims, and fix it on this branch (CLAUDE.md, rule 5).",
+              "      comment claims, and fix it on this branch (AGENTS.md, rule 5).",
               "- [ ] Re-date the lines that record a verification run: the *Pinned versions*",
               "      sections of `python/README.md` and `typescript/README.md`, the `note` in",
               "      `ci/fixtures.json`, and the capture line of the transcript in `mcp/README.md`",
@@ -263,5 +263,5 @@ jobs:
             sleep 60
           done
           # The issues endpoint, so the note lands on the fallback issue too.
-          gh api "repos/${GITHUB_REPOSITORY}/issues/${NUMBER}/comments" -f body="PyPI, npm or the demo still did not serve ${RELEASED} after 30 minutes, so no sweep ran. Once all four packages are published and the demo reports ${RELEASED}, run \`gh workflow run verify.yml --ref ${BRANCH}\` or push to the branch." >/dev/null
+          gh api "repos/${GITHUB_REPOSITORY}/issues/${NUMBER}/comments" -f body="PyPI, npm or the demo still did not serve ${RELEASED} after 30 minutes, so no sweep ran. Once all four packages are published and the demo reports ${RELEASED}, run \`gh workflow run verify.yml --ref ${BRANCH}\` to verify all three browser engines." >/dev/null
           echo "- packages or demo not at ${RELEASED} after 30 minutes; no sweep dispatched" >> "$GITHUB_STEP_SUMMARY"

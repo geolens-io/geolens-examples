@@ -6,7 +6,7 @@
 GeoLens surface.
 
 The product README, the marketing pages and the docs are checked against that
-contract in their own CI, and nothing checked this repo (CLAUDE.md, rule 8), so
+contract in their own CI, and nothing checked this repo (AGENTS.md, rule 8), so
 an install line copied here could drift while every other surface stayed right.
 This fetches the published contract, fails on any of its `forbidden` patterns,
 and fails when something that looks like the install one-liner is not exactly

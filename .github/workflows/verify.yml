@@ -144,6 +144,8 @@ jobs:
       # from the contract the docs site publishes.
       - name: Check the docs contract
         run: uv run ci/check-contract.py
+      - name: Check credential handling, catalog edge cases and publishing offline
+        run: uv run ci/check-examples.py
       - name: Run the OGC analysis
         working-directory: python
         run: |
@@ -246,7 +248,7 @@ jobs:
             "" \
             "Run: ${RUN}" \
             "" \
-            "Read the **Preflight the demo fixtures** step first (CLAUDE.md, rule 10). When it names a fixture" \
+            "Read the **Preflight the demo fixtures** step first (AGENTS.md, rule 10). When it names a fixture" \
             "that moved, the demo was reset and the IDs need swapping; when it exits 75, the demo was down and" \
             "nothing here is broken. The next green scheduled run closes this issue.")"
           if [ -n "$existing" ]; then

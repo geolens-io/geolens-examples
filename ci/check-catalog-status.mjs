@@ -10,6 +10,7 @@ const record = (id) => ({
   id,
   properties: {
     title: id,
+    feature_count: id === "first" ? 1 : 0,
     distributions: [{ type: "vector_tiles", title: "Tiles",
       url: `https://demo.getgeolens.com/api/tiles/data.${id}/{z}/{x}/{y}.pbf` }],
   },
@@ -36,6 +37,23 @@ try {
     }
   }
 
+  const search = await browser.newPage();
+  try {
+    await search.route("**/api/collections/datasets/items?*", (route) => route.fulfill({
+      json: { features: [{ id: "one", properties: { title: "Subway" } }], numberMatched: 200 },
+    }));
+    await search.goto(`${BASE}/search/catalog.html`);
+    await search.locator("#q").fill("subways");
+    await search.locator("#q").press("Enter");
+    await search.getByText(/No literal overlap in title, description or keywords/).waitFor({ timeout: 10000 });
+    assert.match(await search.locator("#status").innerText(), /200.*approximate/);
+    console.log("search overlap and totals: OK");
+  } catch (error) {
+    failures.push(`search: ${error.message}`);
+  } finally {
+    await search.close();
+  }
+
   for (const state of ["loading", "empty", "http-error", "network-error", "partial", "selection-error"]) {
     const page = await browser.newPage();
     page.setDefaultTimeout(10000);
@@ -52,6 +70,12 @@ try {
         const features = ["partial", "selection-error"].includes(state) ? [record("first"), record("second")] : [];
         return route.fulfill({ json: { type: "FeatureCollection", features,
           links: state === "partial" ? [{ rel: "next", href: "?offset=2" }] : [] } });
+      }
+      if (url.pathname.endsWith("/queryables")) {
+        return route.fulfill({ json: { properties: { vei: { type: "integer" }, damage: { type: "number" } } } });
+      }
+      if (url.pathname === "/api/collections/first/items") {
+        return route.fulfill({ json: { features: [{ properties: { vei: null, damage: null } }] } });
       }
       if (url.pathname.startsWith("/api/tiles/")) return route.fulfill({ status: 204 });
       if (url.pathname === "/api/collections/second" && state === "selection-error") {
@@ -78,8 +102,12 @@ try {
         await page.waitForFunction(() => document.body.dataset.dataset === "first");
         if (state === "partial") {
           assert.match(await status.innerText(), /first 2 datasets; more/);
+          assert.match(await page.locator("#fields").innerText(), /vei: integer\ndamage: number/);
+          assert.equal(await page.locator("#meta a").count(), 0, "templates must not be clickable");
+          assert.match(await page.locator("#meta code").innerText(), /\{z\}\/\{x\}\/\{y\}/);
           await picker.selectOption("second");
           await page.waitForFunction(() => document.body.dataset.dataset === "second");
+          assert.match(await page.locator("#fields").innerText(), /vei: integer/, "schema of empty dataset");
         } else {
           await picker.selectOption("second");
           await page.waitForFunction(() => document.querySelector("#tiles").textContent.includes("Dataset failed"));
