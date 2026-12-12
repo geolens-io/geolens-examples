@@ -68,20 +68,10 @@ jobs:
   # permission and --dry-run is a POST, so a read_only key cannot preview and
   # any key that can preview can also apply. Give it to a user whose write
   # access you accept exposing to an approved pull request.
-  # A same-repo PR can edit this workflow and print the key, and an API key
-  # does not expire. So the key lives only as a secret of the
-  # `catalog-preview` environment, never as a repository secret. Create that
-  # environment with required reviewers: each PR's preview waits for a
-  # maintainer, who reads the diff (this file included) before approving. A PR
-  # that drops the `environment:` line below gets no secret at all. Do not add
-  # a branch restriction; PR runs use refs/pull/N/merge. A fork PR gets no
-  # secrets and falls through to the "nothing was previewed" step.
-  # The `secrets` context cannot be read from an `if:`, so the secrets land in
-  # job-level env and the steps test `env` instead.
-  # GEOLENS_TOKEN is not used: the CLI sends it as a bearer JWT, which expires
-  # after 15 minutes. An API key goes in X-Api-Key and does not, so each job
-  # stores it with `geolens login --api-key -` (stdin keeps it out of argv;
-  # --no-keyring writes a credentials file on the throwaway runner).
+  # A same-repo PR can edit this workflow. Keep the key in the catalog-preview
+  # environment and require reviewers to read the entire diff before approval.
+  # Allow refs/pull/N/merge and rotate the key before its configured expiry.
+  # Login takes the key on stdin so it stays out of the process list.
   # Only same-repo pull requests reach the approval gate. A fork's or
   # Dependabot's pull request gets no secrets, so gating it would only leave a
   # check waiting for an approval that can preview nothing.
@@ -106,7 +96,14 @@ jobs:
         if: ${{ env.GEOLENS_INSTANCE != '' && env.GEOLENS_API_KEY != '' }}
         run: |
           printf '%s' "$GEOLENS_API_KEY" | uvx --from geolens-cli==1.37.0 geolens login "$GEOLENS_INSTANCE" --api-key - --no-keyring
-          uvx --from geolens-cli==1.37.0 geolens --json apply --dry-run geolens.yaml
+          # A version 2 report can contain private share URLs and embed code.
+          report=$(uvx --from geolens-cli==1.37.0 geolens --json apply --dry-run geolens.yaml)
+          jq -e '
+            if .ok == true and .accepted == true and .dry_run == true
+            then {ok, accepted, dry_run, counts, map_counts}
+            else error("Expected a successful preview. Check the manifest dry_run setting.")
+            end
+          ' <<<"$report"
       # With the environment's secrets unset the step above skips and this
       # job goes green having previewed nothing. Say that out loud, or a green
       # check reads as "the instance agreed" when nobody asked it.
@@ -167,7 +164,14 @@ jobs:
           # --wait follows the run to its end; a replacement held for review
           # exits 6 instead of leaving the old data live under a green run.
           printf '%s' "$GEOLENS_API_KEY" | uvx --from geolens-cli==1.37.0 geolens login "$GEOLENS_INSTANCE" --api-key - --no-keyring
-          uvx --from geolens-cli==1.37.0 geolens --json apply --wait geolens.yaml
+          # A version 2 report can contain private share URLs and embed code.
+          report=$(uvx --from geolens-cli==1.37.0 geolens --json apply --wait geolens.yaml)
+          jq -e '
+            if .ok == true and .accepted == true and .dry_run == false
+            then {ok, accepted, dry_run, counts, map_counts}
+            else error("Expected a successful apply. Check the manifest dry_run setting.")
+            end
+          ' <<<"$report"
       # Red, not a note. The preview job above may skip, because a fork's pull
       # request has no way to reach the instance and validate has already said
       # what it could. A push to main is different: green there has to mean the
