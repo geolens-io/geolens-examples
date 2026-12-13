@@ -46,6 +46,7 @@ Select a task to see the source code. **Live** opens the working example.
 | --- | --- | --- |
 | MapLibre | [Inspect individual GeoJSON features](maplibre/features.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/features.html) |
 | MapLibre | [Load the visible area and zoom out to clusters](maplibre/features-viewport.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/features-viewport.html) |
+| MapLibre | [Load a saved Manhattan map from its style](maplibre/saved-style.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/saved-style.html) |
 | MapLibre | [Draw vector tiles from PostGIS](maplibre/vector-tiles.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/vector-tiles.html) |
 | MapLibre | [Shade terrain from elevation tiles](maplibre/imagery.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/imagery.html) |
 | MapLibre | [Read a local PMTiles archive](maplibre/pmtiles.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/pmtiles.html) |

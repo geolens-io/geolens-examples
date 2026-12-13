@@ -199,6 +199,11 @@ const BASE_HOST = new URL(BASE).host;
 // genuine demo-side failure still carries a demo host.
 const isOurs = (host) => host === DEMO_HOST || host === BASE_HOST;
 
+// Signed map tiles can appear in console errors as well as the response log.
+function redactSignatures(text) {
+  return text.replace(/([?&](?:amp;)?sig=)[^&\s"'<>]+/gi, "$1[redacted]");
+}
+
 function hostOf(url) {
   try {
     return new URL(url).host;
@@ -846,7 +851,9 @@ async function checkClusterZoom(page, scratch, entry) {
   // Start at 7.3. Three clicks cross the cutoff at zoom 5 in either direction.
   await page.emulateMedia({ reducedMotion: "reduce" });
   const zoom = async (direction) => {
-    for (let i = 0; i < 3; i++) await page.locator(`.maplibregl-ctrl-zoom-${direction}`).click();
+    // A runner can pause between separate commands longer than the viewport's
+    // debounce, starting an intermediate fetch that the next click cancels.
+    await page.locator(`.maplibregl-ctrl-zoom-${direction}`).click({ clickCount: 3 });
   };
   const [tile] = await Promise.all([
     page.waitForResponse((res) => {
@@ -1156,7 +1163,9 @@ function writeDiagnostics(browserName, entry, failures, files) {
   const dir = join(DIAGNOSTICS, `${browserName}-${entry.path.replace(/[^a-z0-9]+/gi, "-")}`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "failures.txt"), failures.map((f) => `- ${f}`).join("\n"));
-  for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), content);
+  for (const [name, content] of Object.entries(files)) {
+    writeFileSync(join(dir, name), typeof content === "string" ? redactSignatures(content) : content);
+  }
   return dir;
 }
 
@@ -1252,6 +1261,8 @@ try {
           collect: async () => ({ "error.txt": String(err.stack ?? err) }),
         }));
 
+        last.failures = last.failures.map(redactSignatures);
+        last.notes = last.notes.map(redactSignatures);
         const passed = last.failures.length === 0;
         console.log(`${label} ${entry.path}: ${passed ? "OK" : "FAIL"} ${last.summary}${attempt > 1 ? ` (attempt ${attempt})` : ""}`);
         for (const n of last.notes ?? []) console.log(`${label}     ${n}`);
