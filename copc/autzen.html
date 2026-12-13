@@ -69,12 +69,30 @@
         if (!Number.isSafeInteger(begin) || !Number.isSafeInteger(end) || begin < 0 || end <= begin ||
             end - begin > 1024 * 1024 || ++reads > 24) throw new Error("Unexpected COPC range");
         const response = await fetch(url, { headers: { Range: `bytes=${begin}-${end - 1}` } });
-        if (response.status !== 206 || Number(response.headers.get("Content-Length")) > end - begin) {
-          response.body?.cancel();
+        const size = end - begin;
+        if (response.status !== 206 || !response.body || Number(response.headers.get("Content-Length")) > size) {
+          await response.body?.cancel();
           throw new Error(`Unexpected COPC range response (HTTP ${response.status})`);
         }
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        if (bytes.length !== end - begin) throw new Error("Wrong COPC range length");
+        // Chunked responses can omit Content-Length. Bound the buffer even then.
+        const bytes = new Uint8Array(size);
+        const reader = response.body.getReader();
+        let offset = 0;
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value.byteLength > size - offset) {
+              await reader.cancel();
+              throw new Error("Wrong COPC range length");
+            }
+            bytes.set(value, offset);
+            offset += value.byteLength;
+          }
+        } finally {
+          reader.releaseLock();
+        }
+        if (offset !== size) throw new Error("Wrong COPC range length");
         return bytes;
       };
     }
