@@ -3,10 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>GeoLens COPC in MapLibre</title>
+  <title>Autzen Stadium LiDAR with deck.gl and MapLibre</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.css" integrity="sha384-S+OnE5M4U3Qc2nR0RgljGrVs06xqfRg8L7uFk/pOF5+sRuSDG4oKkqKZmFrx7w09" crossorigin="anonymous" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl-lidar@0.17.1/dist/maplibre-gl-lidar.css" integrity="sha384-hAkQRNkumPB8JKqPlCrl4GX88mzbHWsRKMVEQLV5QPKy3de1Z2wFP/Y5CZ9t1Z5s" crossorigin="anonymous" />
   <style>
     html, body { margin: 0; height: 100%; }
     body { display: flex; flex-direction: column; font: 15px system-ui, sans-serif; background: #101820; color: white; }
@@ -23,11 +22,10 @@
     <small>Source: <a href="https://github.com/PDAL/data/blob/main/LICENSE">PDAL/data, CC BY 4.0</a></small>
   </header>
   <div id="map" aria-label="Autzen Stadium LiDAR point cloud"></div>
+  <script src="https://cdn.jsdelivr.net/npm/deck.gl@9.4.2/dist.min.js" integrity="sha384-oJyBrWbHADg6XmcHj3WGQzUa7uBMe9iAcQAUngbIjH/RrtPGtAkvid7x/cRga7fk" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/proj4@2.23.0/dist/proj4.js" integrity="sha384-KGba/0m6kKhwuERvWz69nrarKaRxkcEwit9R9pqp5+lKuLqW7TQDkWhbqEMCvo9/" crossorigin="anonymous"></script>
   <script type="importmap">
     {
-      "imports": {
-        "maplibre-gl": "https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs"
-      },
       "integrity": {
         "https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs": "sha384-pghUwrZY2q/5xc+bZCYbeUP4JsNuZEmG8j+ZvzJMC1DOy3Rdj5AhRNThLRAiEjSb"
       }
@@ -35,12 +33,18 @@
   </script>
   <script type="module">
     import * as maplibregl from "https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs";
-    // esm.sh resolves the package's open dependency ranges at build time, so
-    // `deps` pins the whole graph at the versions 0.17.1 was verified with.
-    import { LidarControl } from "https://esm.sh/maplibre-gl-lidar@0.17.1?external=maplibre-gl&deps=@deck.gl/core@9.4.0,@deck.gl/layers@9.4.0,@deck.gl/maplibre@9.4.0,@loaders.gl/core@4.5.4,@loaders.gl/images@4.5.4,@loaders.gl/loader-utils@4.5.4,@loaders.gl/schema-utils@4.5.4,@loaders.gl/worker-utils@4.5.4,@luma.gl/core@9.4.2,@luma.gl/engine@9.4.2,@luma.gl/gpgpu@9.4.2,@luma.gl/shadertools@9.4.2,@luma.gl/webgl@9.4.2,@mapbox/tiny-sdf@2.3.0,@math.gl/core@4.1.0,@math.gl/polygon@4.1.0,@math.gl/sun@4.1.0,@math.gl/types@4.1.0,@math.gl/web-mercator@4.1.0,@probe.gl/env@4.1.2,@probe.gl/log@4.1.2,@probe.gl/stats@4.1.2,apache-arrow@21.2.0,earcut@2.2.4,flatbuffers@25.9.23,mjolnir.js@3.1.1,tslib@2.8.1";
+    import { Copc, Key, Las } from "https://esm.sh/copc@0.0.9?bundle&deps=cross-fetch@4.1.0,laz-perf@0.0.7&target=es2022";
 
     const GEOLENS = "https://demo.getgeolens.com";
     const TITLE = "Autzen Stadium Classified Point Cloud (COPC)";
+    const CENTER = [-123.067, 44.058];
+    // deck.gl lights the points, so the rendered swatches in CI are darker than these inputs.
+    const CLASSES = {
+      2: { name: "Ground", color: [166, 124, 82] },
+      5: { name: "High vegetation", color: [30, 120, 40] },
+      6: { name: "Building", color: [220, 80, 60] },
+      9: { name: "Water", color: [60, 120, 220] },
+    };
     const status = document.querySelector("#status");
 
     async function dataset() {
@@ -53,11 +57,123 @@
       const href = matches[0].assets?.pointcloud?.href;
       if (!href) throw new Error("Dataset has no COPC asset");
       document.querySelector("#dataset").href = `${GEOLENS}/datasets/${matches[0].id}`;
-      return href;
+      const url = new URL(href, GEOLENS);
+      if (url.origin !== new URL(GEOLENS).origin) throw new Error("Expected a GeoLens COPC asset");
+      return url;
+    }
+
+    function rangeReader(url) {
+      let reads = 0;
+      return async (begin, end) => {
+        // copc uses an exclusive end offset. A 200 would download the entire file.
+        if (!Number.isSafeInteger(begin) || !Number.isSafeInteger(end) || begin < 0 || end <= begin ||
+            end - begin > 1024 * 1024 || ++reads > 24) throw new Error("Unexpected COPC range");
+        const response = await fetch(url, { headers: { Range: `bytes=${begin}-${end - 1}` } });
+        const size = end - begin;
+        if (response.status !== 206 || !response.body || Number(response.headers.get("Content-Length")) > size) {
+          await response.body?.cancel();
+          throw new Error(`Unexpected COPC range response (HTTP ${response.status})`);
+        }
+        // Chunked responses can omit Content-Length. Bound the buffer even then.
+        const bytes = new Uint8Array(size);
+        const reader = response.body.getReader();
+        let offset = 0;
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value.byteLength > size - offset) {
+              await reader.cancel();
+              throw new Error("Wrong COPC range length");
+            }
+            bytes.set(value, offset);
+            offset += value.byteLength;
+          }
+        } finally {
+          reader.releaseLock();
+        }
+        if (offset !== size) throw new Error("Wrong COPC range length");
+        return bytes;
+      };
+    }
+
+    function pointLayer(key, view, toLngLat, zMin) {
+      const x = view.getter("X"), y = view.getter("Y"), z = view.getter("Z");
+      const classification = view.getter("Classification");
+      const positions = new Float32Array(view.pointCount * 3);
+      const colors = new Uint8Array(view.pointCount * 4);
+      const classes = new Uint8Array(view.pointCount);
+      for (let i = 0; i < view.pointCount; i++) {
+        // Small offsets preserve precision in float32. Autzen's NAVD88 heights
+        // are in US survey feet, while deck.gl expects metres above the base.
+        const [lng, lat] = toLngLat.forward([x(i), y(i)]);
+        positions[i * 3] = lng - CENTER[0];
+        positions[i * 3 + 1] = lat - CENTER[1];
+        positions[i * 3 + 2] = (z(i) - zMin) * (1200 / 3937);
+        classes[i] = classification(i);
+        colors.set(CLASSES[classes[i]]?.color ?? [190, 200, 210], i * 4);
+        colors[i * 4 + 3] = 255;
+      }
+      return new deck.PointCloudLayer({
+        id: `copc-${key}`,
+        data: {
+          length: view.pointCount,
+          classes,
+          attributes: {
+            getPosition: { value: positions, size: 3 },
+            getColor: { value: colors, size: 4 },
+          },
+        },
+        coordinateSystem: deck.COORDINATE_SYSTEM.LNGLAT_OFFSETS,
+        coordinateOrigin: [...CENTER, 0],
+        pointSize: 2,
+        material: false,
+        pickable: true,
+      });
+    }
+
+    async function stream(overlay) {
+      const read = rangeReader(await dataset());
+      const cloud = await Copc.create(read);
+      if (!cloud.wkt || cloud.header.pointDataRecordFormat !== 7 || cloud.header.pointDataRecordLength !== 36) {
+        throw new Error("Expected Autzen's LAS format 7 records and coordinate system");
+      }
+      const toLngLat = proj4(cloud.wkt, "EPSG:4326");
+      // Serve the decoder beside this page, copied from laz-perf@0.0.7/lib/web/
+      // under the Apache 2.0 license in laz-perf-LICENSE.txt.
+      const decoder = await fetch("./laz-perf-0.0.7.wasm", {
+        integrity: "sha384-Itq5UI4XE/vCzo2cnwalncSPxDaoFJxRCSaJBfXdfqBKeE0/6nvARBhpJY3Is1b2",
+      });
+      if (!decoder.ok) throw new Error(`Decoder HTTP ${decoder.status}`);
+      const lazPerf = await Las.PointData.createLazPerf({ wasmBinary: await decoder.arrayBuffer() });
+      const { nodes } = await Copc.loadHierarchyPage(read, cloud.info.rootHierarchyPage);
+      // The first three levels cover the whole site without reading all 10.7 million points.
+      const overview = Object.entries(nodes)
+        .filter(([key, node]) => Key.parse(key)[0] <= 2 && node.pointCount > 0)
+        .sort(([a], [b]) => a.localeCompare(b));
+      const count = overview.reduce((sum, [, node]) => sum + node.pointCount, 0);
+      if (!count || count > 600_000) throw new Error("Unexpected COPC point count");
+      const layers = [];
+      for (let start = 0; start < overview.length; start += 4) {
+        const batch = overview.slice(start, start + 4);
+        const next = await Promise.all(batch.map(async ([key, node]) => {
+          const view = await Copc.loadPointDataView(read, cloud, node, { lazPerf });
+          return pointLayer(key, view, toLngLat, cloud.header.min[2]);
+        }));
+        layers.push(...next);
+        overlay.setProps({ layers: [...layers] });
+      }
+      return count;
+    }
+
+    let failed = false;
+    function fail(error) {
+      failed = true;
+      status.textContent = `COPC failed: ${error.message}`;
+      console.error(error);
     }
 
     try {
-      const copcUrl = await dataset();
       const map = new maplibregl.Map({
         container: "map",
         style: {
@@ -65,36 +181,27 @@
           sources: {},
           layers: [{ id: "background", type: "background", paint: { "background-color": "#101820" } }],
         },
-        center: [-123.067, 44.058],
-        zoom: 14.5,
-        pitch: 65,
+        center: CENTER,
+        zoom: 16.1,
+        pitch: 60,
+        bearing: -20,
         maxPitch: 85,
       });
-      map.on("load", () => {
-        const lidar = new LidarControl({ collapsed: true, pointSize: 2, colorScheme: "rgb", pickable: true });
-        map.addControl(lidar, "top-right");
-        let failed = false;
-        const fail = (error) => {
-          if (failed) return;
-          failed = true;
-          status.textContent = `COPC failed: ${error?.message ?? "request failed"}`;
-          console.error(error);
-        };
-        lidar.on("load", () => {
-          if (failed) return;
-          map.jumpTo({ center: [-123.067, 44.058], zoom: 16.1, pitch: 60, bearing: -20 });
-          status.textContent = "COPC streamed from GeoLens. Ctrl-drag to tilt; points load in more detail as you zoom into the stadium.";
-        });
-        lidar.on("loaderror", (event) => fail(event.error));
-        lidar.loadPointCloud(new URL(copcUrl, GEOLENS).href).catch(fail);
+      map.on("error", (event) => fail(event.error));
+      const overlay = new deck.MapLibreOverlay({
+        onError: fail,
+        getTooltip: ({ layer, index }) => {
+          if (index < 0 || !layer) return null;
+          const code = layer.props.data.classes[index];
+          return CLASSES[code]?.name ?? `LAS class ${code}`;
+        },
       });
-      map.on("error", (error) => {
-        status.textContent = `Map failed: ${error.error?.message ?? "request failed"}`;
-        console.error(error.error ?? error);
-      });
+      map.addControl(overlay);
+      const count = await stream(overlay);
+      const tilt = matchMedia("(pointer: coarse)").matches ? "Drag with two fingers" : "Ctrl-drag";
+      if (!failed) status.textContent = `${count.toLocaleString()} points by class. ${tilt} to tilt.`;
     } catch (error) {
-      status.textContent = `COPC failed: ${error.message}`;
-      console.error(error);
+      fail(error);
     }
   </script>
 </body>

@@ -99,6 +99,8 @@ jobs:
       # answers 200, so none of the branches this covers ever execute there.
       - name: Re-check the imagery catalog-probe states
         run: node ci/check-imagery-status.mjs
+      - name: Check COPC range limits
+        run: node ci/check-copc-ranges.mjs
       - name: Check saved map tile recovery
         run: node ci/check-saved-style.mjs
       - name: Check catalog states and mobile layouts
