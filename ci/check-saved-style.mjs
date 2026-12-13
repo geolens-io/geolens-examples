@@ -7,6 +7,7 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 640, height: 480 } });
   const target = "/buildings/4/8/7.pbf";
+  const sameCoords = "/stations/4/8/7.pbf";
   const sources = ["buildings", "stations"];
   const headers = { "access-control-allow-origin": "*" };
   const style = {
@@ -18,14 +19,19 @@ try {
   };
   await page.route("**/api/maps/*/style.json", route => route.fulfill({ json: style, headers }));
   let attempts = 0;
-  await page.route("https://tiles.example/**", route => {
+  const release = Promise.withResolvers();
+  await page.route("https://tiles.example/**", async route => {
     const path = new URL(route.request().url()).pathname;
+    if (path === sameCoords) await release.promise;
     const fail = path === target && ++attempts === 1;
     return route.fulfill({ status: fail ? 500 : 204, headers });
   });
 
   await page.goto(`${base}/maplibre/saved-style.html`);
   await page.locator("#status.err").waitFor({ timeout: 10000 });
+  const station = page.waitForResponse(r => new URL(r.url()).pathname === sameCoords && r.ok(), { timeout: 8000 });
+  release.resolve();
+  await (await station).finished();
   // Zoom far enough out to unload the failed tile. Other tiles can succeed
   // while its error is still relevant.
   const other = page.waitForResponse(r => r.url().includes("/stations/1/") && r.ok(), { timeout: 8000 });
