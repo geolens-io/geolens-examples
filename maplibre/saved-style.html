@@ -56,12 +56,30 @@
     });
     map.addControl(new maplibregl.NavigationControl());
 
-    // A failed tile can still be followed by the map's load event.
+    // Different sources can request the same coordinates. A style or sprite
+    // failure has no matching tile and must survive later tile successes.
+    const failedTiles = new Set();
+    let resourceFailed = false;
+    function tileKey({ sourceId, tile }) {
+      const coord = tile?.tileID?.canonical;
+      return sourceId && coord ? `${sourceId}/${coord.z}/${coord.x}/${coord.y}` : null;
+    }
+
     map.once("load", () => {
       if (!status.classList.contains("err")) status.textContent = "";
     });
-    map.on("error", () => {
+    map.on("error", (event) => {
+      const key = tileKey(event);
+      if (key) failedTiles.add(key);
+      else resourceFailed = true;
       fail("Could not load the saved style or one of its resources. Reload for fresh tile URLs and check that the map is public.");
+    });
+    map.on("sourcedata", (event) => {
+      if (event.tile?.state !== "loaded" || !failedTiles.delete(tileKey(event))) return;
+      if (!failedTiles.size && !resourceFailed) {
+        status.className = "";
+        status.textContent = "";
+      }
     });
   } catch (error) {
     if (!(error instanceof maplibregl.GPUInitializationError)) throw error;
