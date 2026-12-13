@@ -644,6 +644,17 @@
       datasets: [LINES, STATIONS],
     },
     {
+      audience: "data-scientist", tool: "pystac-client + Rasterio",
+      title: "Sentinel-2 pixels over New York Harbor",
+      blurb: "Search the demo by collection and footprint. Read a 64×64 window from the public GeoTIFF and compare the red, green and blue bands near Liberty Island.",
+      tag: "STAC", kind: "raster",
+      address: "uv run python/stac-pixels.py",
+      snippet: "64×64 pixels at (-74.045, 40.687) in EPSG:32618\n\nband   valid   min   max    mean\nred     4096    16   255   41.19\ngreen   4096    30   255   54.63\nblue    4096    13   255   43.90",
+      source: "python/stac-pixels.py",
+      docs: ["Walkthrough and output", "https://github.com/geolens-io/geolens-examples/tree/main/python"],
+      datasets: [SENTINEL],
+    },
+    {
       audience: "data-scientist", tool: "leafmap + GeoPandas · Jupyter notebook",
       title: "GeoLens in a leafmap notebook",
       blurb: "Search the catalog, load two collections over OGC API Features onto a leafmap map, push CQL2 filters to the server, and drop raster tiles rendered by TiTiler on the same map. No SDK: requests and geopandas read every surface as plain HTTP.",
