@@ -34,7 +34,12 @@ try {
       ],
     },
   };
-  style.layers.push({ id: "roofs", source: "blocks", type: "fill-extrusion" });
+  style.sources.parks = { type: "geojson", data: footprint(11, {}) };
+  style.layers.push(
+    { id: "footprints", source: "blocks", type: "fill" },
+    { id: "parks", source: "parks", type: "fill" },
+    { id: "roofs", source: "blocks", type: "fill-extrusion", minzoom: 13 },
+  );
   // Network completion can precede MapLibre's worker result. Observe the
   // real map in the test copy, leaving the published example free of globals.
   const url = `${base}/maplibre/saved-style.html`;
@@ -97,11 +102,25 @@ try {
   assert.equal(await building.textContent(), "Roof height unknown · Year unknown");
   await inspectAt(5);
   assert.match(await building.textContent(), /No building visible/);
+  await page.evaluate(() => window.__map.jumpTo({ zoom: 12.5 }));
+  await page.waitForFunction(() => window.__map.loaded(), undefined, { timeout: 8000 });
+  await inspectAt(11);
+  assert.equal(await building.textContent(), "Roof height 120.5 ft · Built 1931");
+  await page.evaluate(() => window.__map.jumpTo({ zoom: 13 }));
+  await page.waitForFunction(() => window.__map.loaded(), undefined, { timeout: 8000 });
   await page.locator("#map canvas").press("Enter");
   assert.equal(await building.textContent(), "Roof height 120.5 ft · Built 1931");
   assert.equal(await page.locator("#status").textContent(), "");
   await page.locator("#map canvas").press("ArrowRight");
   await page.locator("#building:empty").waitFor({ state: "attached", timeout: 3000 });
+  await page.evaluate(() => {
+    const map = window.__map;
+    map.once("movestart", () => {
+      map.getCanvas().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    });
+    map.jumpTo({ center: [11.01, 11] });
+  });
+  assert.equal(await building.textContent(), "", "Enter during a pan left stale building details");
   console.log("Saved map building inspection passed");
 
   const host = "https://host.example/";

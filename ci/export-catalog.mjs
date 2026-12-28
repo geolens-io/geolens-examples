@@ -6,7 +6,7 @@ const root = join(import.meta.dirname, "..");
 
 // Only read double-quoted literals. Gallery scripts are never run by the exporter.
 function literal(card, key) {
-  const entries = [...card.matchAll(new RegExp(String.raw`(?:^|,)\s*${key}\s*:\s*("(?:[^"\\]|\\.)*")\s*(?=,|$)`, "gm"))];
+  const entries = [...card.matchAll(new RegExp(String.raw`(?:^|,|\n)\s*${key}\s*:\s*("(?:[^"\\]|\\.)*")\s*(?=,|$)`, "g"))];
   if (entries.length !== 1) throw new Error(`Expected one ${key} string in gallery card`);
   return JSON.parse(entries[0][1]);
 }

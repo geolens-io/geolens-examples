@@ -78,7 +78,15 @@
     canvas.setAttribute("aria-describedby", "hint");
     const building = document.getElementById("building");
     function inspect(point) {
-      const hit = map.queryRenderedFeatures(point).find(feature => feature.layer.type === "fill-extrusion");
+      const features = map.queryRenderedFeatures(point);
+      const extrusion = features.find(feature => feature.layer.type === "fill-extrusion");
+      // Below the extrusion zoom, only the matching building footprints are visible.
+      const hit = extrusion ?? features.find(feature =>
+        feature.layer.type === "fill" && map.getStyle().layers.some(layer =>
+          layer.type === "fill-extrusion" && layer.source === feature.layer.source &&
+          layer["source-layer"] === feature.layer["source-layer"]
+        )
+      );
       if (!hit) {
         building.textContent = "No building visible here. Try zooming in.";
         return;
@@ -101,7 +109,9 @@
 
     map.once("load", () => {
       map.on("click", event => inspect(event.point));
-      map.on("movestart", () => { building.textContent = ""; });
+      map.on("move", () => {
+        if (building.textContent) building.textContent = "";
+      });
       canvas.addEventListener("keydown", event => {
         if (event.key === "Enter") inspect([canvas.clientWidth / 2, canvas.clientHeight / 2]);
       });

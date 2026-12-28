@@ -30,6 +30,7 @@ test("rejects mismatched sources, absent thumbnails and expressions", () => {
     card.replace(thumb, "assets/absent.jpg"),
     card.replace(thumb, "../example.jpg"),
     card.replace(`"${thumb}"`, `"${thumb}" + other`),
+    card.replace(`"${thumb}"`, `"${thumb}"\n    + other`),
   ]) {
     assert.throws(() => exportCatalog(gallery(invalid), [{ path }]));
   }

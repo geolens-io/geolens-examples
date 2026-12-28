@@ -98,11 +98,17 @@ stays on 30 days. Sending `expires_in_days` does update it. To change or clear
 the expiry without revoking, send `PATCH /api/maps/{id}/share/`: `expires_in_days`
 (1, 7, 30 or 90) sets a new one, and `{"expires_at": null}` clears it.
 
-In the 1.37 builder, **Regenerate link** revokes the old link before creating
-a replacement. If creation fails, the old link stays revoked. Revocation also
-invalidates the map’s embed tokens. With the API, set `expires_in_days` on the
-new POST or it keeps any future expiry. For a lapsed link, POST again without
-revoking. The replacement never expires unless you set an expiry.
+If you lost the raw token for an active link, revoke it with
+`DELETE /api/maps/{id}/share/`, then repeat the POST above. The 1.37 builder's
+**Regenerate link** does the same. Revocation also invalidates the map's embed
+tokens. If creation fails, the old link stays revoked. Set `expires_in_days`
+on the new POST to change the expiry. Otherwise the replacement keeps any
+future deadline.
+
+From GeoLens 1.35.0, a POST replaces an expired link without a separate revoke.
+The new link never expires unless you set an expiry. Before 1.35.0, you had to
+revoke the expired link and set a new expiry on the POST. Otherwise the
+replacement inherited the past deadline.
 
 In the unreleased 1.38 builder, choose **Regenerate link** to replace an
 active link. This also replaces the active embed token, if any. Update both

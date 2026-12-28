@@ -53,7 +53,7 @@ See [API keys](https://docs.getgeolens.com/guides/api/auth/#api-keys).
 
 | Variable | Required | What it does |
 |---|---|---|
-| `GEOLENS_INSTANCE` | yes | Use an HTTP or HTTPS URL with a host and, if specified, a valid port. Keep credentials out of the URL. The client adds `/api` if missing, so `https://demo.getgeolens.com` and `https://demo.getgeolens.com/api` both work. |
+| `GEOLENS_INSTANCE` | yes | The client accepts HTTP or HTTPS URLs with a host and an optional valid port. Always use HTTPS when sending credentials to a remote instance. Keep credentials out of the URL. The client adds `/api` if missing, so `https://demo.getgeolens.com` and `https://demo.getgeolens.com/api` both work. |
 | `GEOLENS_API_KEY` | no | Sent as the `X-Api-Key` header. Omit it for public-only access. |
 | `GEOLENS_TOKEN` | no | JWT bearer token, used only when `GEOLENS_API_KEY` is unset. |
 
