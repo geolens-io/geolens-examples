@@ -266,7 +266,10 @@ permission in [Using query](https://docs.getgeolens.com/guides/sdk/mcp/#using-qu
 
 On 1.37, `get_features` can return an estimated `numberMatched` for a large
 bounding box without passing on the HTTP estimate marker. Use `aggregate`
-with `"op": "count"` and the same bounds for an exact count.
+with `"op": "count"` and the same bounds to request an exact count. A partial
+bounding box covering more than 500,000 rows can return `422 too_wide`.
+Narrow the bounds or omit them to count the whole dataset. See
+[aggregate limits](https://docs.getgeolens.com/guides/sdk/mcp/#using-aggregate).
 
 The unreleased 1.38 [MCP server](https://docs.getgeolens.com/guides/sdk/mcp/)
 reports an older GeoLens server's marked estimate as `numberMatchedEstimate`.
