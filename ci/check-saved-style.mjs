@@ -17,6 +17,24 @@ try {
     }])),
     layers: sources.map(id => ({ id, source: id, "source-layer": id, type: "circle" })),
   };
+  const footprint = (x, properties) => ({
+    type: "Feature", properties,
+    geometry: {
+      type: "Polygon",
+      coordinates: [[[x - 1, 10], [x + 1, 10], [x + 1, 12], [x - 1, 12], [x - 1, 10]]],
+    },
+  });
+  style.sources.blocks = {
+    type: "geojson",
+    data: {
+      type: "FeatureCollection",
+      features: [
+        footprint(11, { height_roof: 120.5, construction_year: 1931 }),
+        footprint(15, { height_roof: -10, construction_year: 9999 }),
+      ],
+    },
+  };
+  style.layers.push({ id: "roofs", source: "blocks", type: "fill-extrusion" });
   // Network completion can precede MapLibre's worker result. Observe the
   // real map in the test copy, leaving the published example free of globals.
   const url = `${base}/maplibre/saved-style.html`;
@@ -26,6 +44,7 @@ try {
     const marker = "map.addControl(";
     assert.ok(html.includes(marker), "Could not attach the MapLibre tile observer");
     const observer = `
+      window.__map = map;
       window.loadedTiles = [];
       map.on("sourcedata", ({ sourceId, tile }) => {
         if (tile?.state !== "loaded") return;
@@ -63,7 +82,47 @@ try {
   await waitForTile(target);
   await page.locator("#status:empty:not(.err)").waitFor({ state: "attached", timeout: 8000 });
   assert.ok(attempts >= 2, "Error cleared before retry");
+  assert.ok(await page.locator("#links").isVisible(), "Standalone navigation is missing");
   console.log("Saved map tile failure and recovery passed");
+
+  await page.waitForFunction(() => window.__map.loaded() && !window.__map.isMoving(), undefined, { timeout: 8000 });
+  const building = page.locator("#building");
+  async function inspectAt(longitude) {
+    const { x, y } = await page.evaluate(lng => window.__map.project([lng, 11]), longitude);
+    await page.mouse.click(x, y);
+  }
+  await inspectAt(11);
+  assert.equal(await building.textContent(), "Roof height 120.5 ft · Built 1931");
+  await inspectAt(15);
+  assert.equal(await building.textContent(), "Roof height unknown · Year unknown");
+  await inspectAt(5);
+  assert.match(await building.textContent(), /No building visible/);
+  await page.locator("#map canvas").press("Enter");
+  assert.equal(await building.textContent(), "Roof height 120.5 ft · Built 1931");
+  assert.equal(await page.locator("#status").textContent(), "");
+  await page.locator("#map canvas").press("ArrowRight");
+  await page.locator("#building:empty").waitFor({ state: "attached", timeout: 3000 });
+  console.log("Saved map building inspection passed");
+
+  const host = "https://host.example/";
+  await page.route(host, route => route.fulfill({
+    contentType: "text/html",
+    body: '<iframe title="Preview" src="' + url + '"></iframe>',
+  }));
+  await page.goto(host);
+  const frame = page.frameLocator("iframe");
+  assert.ok(await frame.locator("#links").isVisible(), "Unrelated frames need navigation");
+  await page.evaluate(origin => {
+    const frame = document.querySelector("iframe");
+    window.addEventListener("message", event => {
+      if (event.origin === origin && event.source === frame.contentWindow) window.reply = event.data;
+    });
+    frame.contentWindow.postMessage("geolens-example:dialog", origin);
+  }, new URL(url).origin);
+  await frame.locator("#links").waitFor({ state: "hidden", timeout: 5000 });
+  await frame.getByRole("button", { name: "Zoom in" }).press("Escape", { timeout: 5000 });
+  await page.waitForFunction(() => window.reply === "geolens-example:close", undefined, { timeout: 5000 });
+  console.log("Escape from a map control reached its enclosing dialog");
 } finally {
   await browser.close();
 }

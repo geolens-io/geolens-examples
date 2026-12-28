@@ -90,14 +90,15 @@ uv run analyze.py https://geolens.example.com <lines-id> <stations-id>
 hands back a `FeatureCollection`, so `gpd.GeoDataFrame.from_features()` is the whole
 adapter. Collection ids are dataset UUIDs; list them at `GET /api/collections`.
 
-**Paging follows the `next` link, and does not trust it.** `limit=2000` happens to
-cover both demo collections in one request, but the script follows `rel=next`
-anyway. GeoLens pages by keyset (`after_gid=...`), not offset, so rows never shift
-underneath a reader mid-scan, and it drops the `next` link on the last page so the
-loop ends on its own. A `next` that pointed back at a page already read would spin
-forever instead, so the loop keeps the URLs it has visited and raises on the second
-sighting. Fed a self-referential link by a stub server, the unguarded version made
-9,436 requests in four seconds and was still going; the guarded one stops after one.
+**Follow the next link until it disappears.** Both demo collections fit in
+one request at `limit=2000`. For larger collections the script follows the
+[OGC API Features](https://docs.getgeolens.com/guides/api/ogc/#ogc-api---features)
+`rel="next"` URL as returned. On 1.37 a sorted request pages by offset.
+The unreleased 1.38 server uses `after_gid` only for unsorted results with
+unique IDs and offsets otherwise. The script remembers each URL and raises
+if it sees the same page twice. With a stub server linking back to the same
+page, the unguarded version made 9,436 requests in four seconds. The
+guarded one stops after one.
 
 **A response that is not a FeatureCollection says so.** `payload["features"]` on a
 body without that key is a bare `KeyError` several frames from the cause. The script
@@ -189,9 +190,12 @@ and 32,186 rows. Pulling a whole dataset down to throw most of it away is the
 usual way this goes wrong, and one argument avoids it. From GeoLens 1.16.0 the
 OGC items route evaluates the same text as CQL2 (`filter=`, with `filter-lang`
 defaulting to `cql2-text`), so the script counts the slice there first with
-`limit=1`. It checks exact counts against the export and labels
-[estimated counts](https://docs.getgeolens.com/guides/api/ogc/#ogc-api---features)
-when the response carries `X-GeoLens-Number-Matched: estimated`. `format_` also takes `gpkg`, `parquet`, `shp`, `csv`, `fgb` and `pmtiles`, and
+`limit=1`. It checks exact counts against the export. On 1.37 the server
+can mark an estimate with `X-GeoLens-Number-Matched: estimated`, which the
+script labels and skips in that check. The unreleased 1.38 server returns
+an exact `numberMatched` on the items route.
+
+`format_` also takes `gpkg`, `parquet`, `shp`, `csv`, `fgb` and `pmtiles`, and
 `kml` and `kmz` on a server at v1.33.0 or newer; the
 [export formats table](https://docs.getgeolens.com/guides/user/exports/#export-formats)
 is the full list.

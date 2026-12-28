@@ -31,9 +31,27 @@
 <div id="hud">
   <strong>Manhattan from a saved map style</strong>
   <p id="status" role="status">Loading the Manhattan skyline from GeoLens…</p>
-  <p>Buildings by era, subway lines and stations</p>
-  <p><a href="https://demo.getgeolens.com/maps/146eddc1-30af-4c8e-aa6f-a6569e663823">Original map</a> · <a href="../index.html">Gallery</a> · <a href="https://github.com/geolens-io/geolens">GeoLens on GitHub</a> · <a href="https://github.com/geolens-io/geolens-examples/blob/main/maplibre/saved-style.html">Source</a></p>
+  <p id="hint">Click a building or press Enter to inspect the center.</p>
+  <p id="building" role="status"></p>
+  <p id="links"><a href="https://demo.getgeolens.com/maps/146eddc1-30af-4c8e-aa6f-a6569e663823">Original map</a> · <a href="../index.html">Gallery</a> · <a href="https://github.com/geolens-io/geolens">GeoLens on GitHub</a> · <a href="https://github.com/geolens-io/geolens-examples/blob/main/maplibre/saved-style.html">Source</a></p>
 </div>
+<script>
+  // Escape inside a map iframe cannot reach its enclosing dialog.
+  if (window.parent !== window) {
+    let host;
+    window.addEventListener("message", (event) => {
+      if (event.source !== window.parent || event.data !== "geolens-example:dialog") return;
+      if (!/^https?:\/\//.test(event.origin)) return;
+      host = event.origin;
+      document.getElementById("links").hidden = true;
+    });
+    document.addEventListener("keydown", (event) => {
+      if (host && event.key === "Escape" && !event.defaultPrevented) {
+        window.parent.postMessage("geolens-example:close", host);
+      }
+    });
+  }
+</script>
 <script type="module">
   import * as maplibregl from "https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs";
 
@@ -56,6 +74,22 @@
     });
     map.addControl(new maplibregl.NavigationControl());
 
+    const canvas = map.getCanvas();
+    canvas.setAttribute("aria-describedby", "hint");
+    const building = document.getElementById("building");
+    function inspect(point) {
+      const hit = map.queryRenderedFeatures(point).find(feature => feature.layer.type === "fill-extrusion");
+      if (!hit) {
+        building.textContent = "No building visible here. Try zooming in.";
+        return;
+      }
+      const { height_roof: height, construction_year: year } = hit.properties;
+      const roof = Number.isFinite(height) && height > 0 ? `Roof height ${height} ft` : "Roof height unknown";
+      const built = Number.isInteger(year) && year >= 1600 && year <= new Date().getFullYear()
+        ? `Built ${year}` : "Year unknown";
+      building.textContent = `${roof} · ${built}`;
+    }
+
     // Different sources can request the same coordinates. A style or sprite
     // failure has no matching tile and must survive later tile successes.
     const failedTiles = new Set();
@@ -66,6 +100,11 @@
     }
 
     map.once("load", () => {
+      map.on("click", event => inspect(event.point));
+      map.on("movestart", () => { building.textContent = ""; });
+      canvas.addEventListener("keydown", event => {
+        if (event.key === "Enter") inspect([canvas.clientWidth / 2, canvas.clientHeight / 2]);
+      });
       if (!status.classList.contains("err")) status.textContent = "";
     });
     map.on("error", (event) => {

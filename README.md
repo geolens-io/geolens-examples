@@ -48,7 +48,7 @@ Select a task to see the source code. **Live** opens the working example.
 | --- | --- | --- |
 | MapLibre | [Inspect individual GeoJSON features](maplibre/features.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/features.html) |
 | MapLibre | [Load the visible area and zoom out to clusters](maplibre/features-viewport.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/features-viewport.html) |
-| MapLibre | [Load a saved Manhattan map from its style](maplibre/saved-style.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/saved-style.html) |
+| MapLibre | [Load a saved style and inspect Manhattan building heights](maplibre/saved-style.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/saved-style.html) |
 | MapLibre | [Draw vector tiles from PostGIS](maplibre/vector-tiles.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/vector-tiles.html) |
 | MapLibre | [Shade terrain from elevation tiles](maplibre/imagery.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/imagery.html) |
 | MapLibre | [Read a local PMTiles archive](maplibre/pmtiles.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/pmtiles.html) |
@@ -108,7 +108,9 @@ The CLI example validates locally. Previewing or applying the manifest requires 
 
 Use [features](maplibre/features.html) when you need individual attributes. For larger collections,
 [load the current view](maplibre/features-viewport.html) and follow `rel="next"` until it disappears.
-[Filtered counts can be estimates](https://docs.getgeolens.com/guides/api/ogc/#ogc-api---features).
+On GeoLens 1.37, a large filtered [OGC API Features](https://docs.getgeolens.com/guides/api/ogc/#ogc-api---features)
+query can return an estimated `numberMatched`. The unreleased 1.38 server counts matches
+exactly on that route. Native REST feature counts can still be estimates.
 For smooth panning across a large dataset, start with [vector tiles](maplibre/vector-tiles.html).
 
 ## Using your own GeoLens instance

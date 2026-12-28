@@ -85,8 +85,9 @@ curl -sS -X POST "https://your-geolens/api/maps/<mapId>/share/" \
 Put the returned `token` in `SHARE_TOKEN` and your host in `GEOLENS`.
 
 On a map with no share token yet, an empty body creates one that never expires.
-Pass `{"expires_in_days": 30}` if you want one that does, using 1, 7, 30 or 90;
-other values are rejected. The builder's Share dialog offers the same choices; see
+Community also supports 1, 7, 30 or 90 days. For example, pass
+`{"expires_in_days": 30}` for a 30-day link. Custom expiry dates require
+Enterprise. See
 [Sharing & embedding](https://docs.getgeolens.com/guides/user/map-builder/#sharing--embedding).
 
 Against a map that already has an active token, the endpoint reuses the existing
@@ -97,48 +98,45 @@ stays on 30 days. Sending `expires_in_days` does update it. To change or clear
 the expiry without revoking, send `PATCH /api/maps/{id}/share/`: `expires_in_days`
 (1, 7, 30 or 90) sets a new one, and `{"expires_at": null}` clears it.
 
-To recover a usable raw value, revoke and re-create. Name the expiry you want on
-that POST (`expires_in_days`): left out, the new link keeps the one the old link
-had. Revoking a share token also kills every embed token on that map. From
-GeoLens 1.35.0 an expiry that has already passed is not kept: a plain POST
-replaces a lapsed link, with no revoke needed, and the new link never expires
-unless the POST names an expiry. Before 1.35.0 the new link kept a past expiry too.
+In the 1.37 builder, **Regenerate link** revokes the old link before creating
+a replacement. If creation fails, the old link stays revoked. Revocation also
+invalidates the map’s embed tokens. With the API, set `expires_in_days` on the
+new POST or it keeps any future expiry. For a lapsed link, POST again without
+revoking. The replacement never expires unless you set an expiry.
+
+In the unreleased 1.38 builder, choose **Regenerate link** to replace an
+active link. This also replaces the active embed token, if any. Update both
+the published share URL and the iframe URL on your host page, then test
+them signed out. If GeoLens rejects the change, both links stay as they were.
 
 ## Public maps vs. private layers
 
-A share token makes a public map reachable without a login. That is all
-`iframe.html` needs, and it is why this example runs anonymously against the
-demo.
+Only public maps can have share links. When switching a map to public,
+the builder requires public, published datasets. If a layer must stay
+private, remove it and save, or keep the map restricted and send group
+members its ordinary `/maps/{id}` URL.
 
-The demo's token sits in `iframe.html` in the clear, and that is safe here for
-one reason only: the map is public, so the token grants exactly what any
-anonymous visitor to the demo catalog already has. Nothing is exposed by
-publishing it that was not already public.
+Anyone with a public link can open the map. If an existing public map
+references a private layer, readers without a separate grant see only
+the public, published layers.
+The dashboard follows the map's audience. A text widget can remain
+visible even when no layers are visible. Check the text and charts
+separately while signed out.
 
-Do not read that as "share tokens are not credentials." A share token is
-bearer-equivalent: anyone holding it gets the map without logging in. Publishing
-one for a map you did not mean to hand out gives away the map, its composition,
-and every layer on it that an anonymous visitor is allowed to see.
-
-What a share token does not do is leak private data. The shared-map endpoint
-runs each layer through the same visibility rules as the rest of the catalog
-with no user attached, so a private layer is dropped from the response rather
-than served to the holder. That is precisely why the next section needs a second
-credential. The embed token is what gates non-public data, which makes it the
-one that must never be committed, pasted into a ticket or shipped in a client
-bundle.
-
-Maps with private layers need a second credential: a scoped embed token, passed
-as `et=` next to the share token. These are a different thing from share tokens.
-
-They are minted at `POST /api/maps/{mapId}/embed-tokens`, which requires
-authentication. There is no anonymous path to one, by design, so this section is
-documentation rather than a runnable example.
+If the embed may show those layers, pass a scoped embed token as `et=` alongside the
+share token. Never commit it, paste it into a ticket or ship it in a client
+bundle. Mint it with an authenticated `POST /api/maps/{mapId}/embed-tokens`.
 
 A token is scoped to a snapshot of that map's layer dataset IDs, frozen at mint
 time, so a layer added afterwards is not covered by a token minted before it.
 Tokens default to a 30-day expiry and one active token per map. Custom expiries
 and `allowed_origins` domain-locking are Enterprise features.
+
+In 1.38 (unreleased), regenerating just the embed token leaves the share
+link intact. Replace the iframe URL. Either kind of regeneration preserves
+the allowed origins and gives the replacement token 30 days. The token's
+creator can include the map's current layers. Another admin cannot add
+layers and gets a 409 if the creator can no longer sign in.
 
 Holding a token grants read access to exactly those datasets, via the
 `X-Embed-Token` header. It reads them through the tile and feature endpoints,
@@ -190,10 +188,9 @@ export function GeoLensMap({
 }
 ```
 
-Keep the share token out of the bundle if the map is not meant to be
-discoverable: read it from an environment variable server-side and pass it down.
-For a public map it is not a secret, since it grants exactly what any visitor to
-your catalog already has.
+Anyone who can load the iframe can read its URL, even if the server
+constructed it from an environment variable. Check the host page's audience
+before including an embed token.
 
 ## The sandbox attribute
 
