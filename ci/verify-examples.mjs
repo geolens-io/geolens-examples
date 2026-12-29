@@ -75,13 +75,9 @@ const DIAGNOSTICS = process.env.DIAGNOSTICS_DIR ?? join(HERE, "diagnostics");
 const ATTEMPTS = Number(process.env.ATTEMPTS ?? 2);
 const ONLY = process.env.ONLY ? process.env.ONLY.split(",").map((s) => s.trim()) : null;
 
-// The whole manifest is swept once per engine named here. Every push and pull
-// request sweeps Chromium alone, which is what most readers open the examples
-// in and what the pixel thresholds were calibrated against; the Monday and
-// manual runs in verify.yml name all three, so a page that draws in Chromium
-// and stays blank in WebKit or Firefox is caught by the schedule rather than
-// by a reader. Validated up front: a misspelt engine is a usage error, never a
-// sweep that quietly ran fewer browsers than it was asked for.
+// The pin PR, Monday schedule and manual runs sweep all three engines.
+// Other runs use Chromium. Reject unknown names before running any pages
+// so a typo cannot silently reduce coverage.
 const ENGINES = { chromium, firefox, webkit };
 // Headless Firefox on Linux has no WebGL: its headless mode refuses to create
 // a context ("AllowWebgl2:false restricts context creation on this system",
@@ -1311,6 +1307,10 @@ try {
     );
   }
 } finally {
+  if (process.env.GITHUB_OUTPUT) {
+    const failedEngines = totals.filter((t) => t.failed > 0).map((t) => t.browser);
+    appendFileSync(process.env.GITHUB_OUTPUT, `failed_engines=${failedEngines.join(",")}\n`);
+  }
   writeSummary();
 }
 

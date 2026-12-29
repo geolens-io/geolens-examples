@@ -13,6 +13,7 @@
     #hud p { margin: 3px 0 0; font-size: 12px; color: #93a1b0; }
     #hud a { color: #4da3ff; }
     #hud .err { color: #ff9d9d; }
+    #retry { min-height: 36px; margin-top: 6px; }
   </style>
   <script type="importmap">
     {
@@ -27,6 +28,7 @@
 <div id="hud">
   <strong>MapLibre GL JS — raster-dem tiles</strong>
   <p id="status" role="status">Loading the swissALTI3D Matterhorn DEM from the GeoLens demo…</p>
+  <button id="retry" type="button" hidden>Retry missing tiles</button>
   <p>swisstopo (OGD) · <a href="https://demo.getgeolens.com/datasets/d8fd56a9-d12f-4dbb-af8b-81a7289fc600">dataset</a> · <a href="../index.html">gallery</a> · <a href="https://github.com/geolens-io/geolens">GeoLens on GitHub</a> · <a href="https://github.com/geolens-io/geolens-examples/blob/main/maplibre/imagery.html">source</a></p>
 </div>
 <script type="module">
@@ -75,19 +77,9 @@
 
   const status = document.getElementById("status");
 
-  // Only a 404 latches this, and a tile can never clear it: a tile answering
-  // is not evidence the dataset exists. Before v1.14.0 a dataset that was
-  // never there answered 204, which MapLibre reports exactly as it reports
-  // real imagery: same `data` event, same `state: "loaded"`. From v1.14.0 it
-  // answers 404 (measured 2026-08-18), and MapLibre fires no `error` event for
-  // a 404 tile at all; it just tries the parent and child tiles. Either way
-  // "a tile came back" and "the dataset is there" are different claims.
-  let missing = false;
-
-  // Whether the tiles have said anything yet. The catalog note below is the
-  // weakest signal on this page and defers to both of these.
-  let tileAnswered = false;
-  let tileErrored = false;
+  // A loaded tile can be an empty 204. Keep a catalog 404 or a map
+  // resource error visible even if individual tiles load successfully.
+  let resourceFailed = false;
 
   const fail = (message, err) => {
     status.hidden = false;
@@ -96,13 +88,8 @@
     console.error("GeoLens request failed:", err ?? message);
   };
 
-  // The catalog answered, but not in a way that settles anything. Say so in the
-  // neutral style rather than the error one, and never over the top of what the
-  // tiles have already reported, since they are the better evidence. Warn
-  // rather than error in the console for the same reason: nothing here is
-  // known to be broken.
+  // A failed catalog probe can still be followed by working tiles.
   const note = (message, err) => {
-    if (tileAnswered || tileErrored) return;
     status.hidden = false;
     status.className = "";
     status.textContent = message;
@@ -128,7 +115,7 @@
     if (r.ok) {
       tiles = (await r.json()).links.find((l) => l.rel === "tiles")?.href ?? tiles;
     } else if (r.status === 404) {
-      missing = true;
+      resourceFailed = true;
       fail(`${GEOLENS} has no dataset ${DEM} that this page can see (404). Either it is gone, or it is private. GeoLens answers 404 for a dataset you may not read, and this request carries no credential. List what is public at /api/collections.`);
     } else {
       note(`Could not check whether dataset ${DEM} exists (${r.status} ${r.statusText}). That says nothing either way, so trust the map rather than this line.`);
@@ -158,22 +145,53 @@
 
   map.addControl(new maplibregl.NavigationControl());
 
-  // Clear the line when a tile arrives, rather than when the map goes idle.
-  // MapLibre raises this only for a tile that came back, so it doubles as the
-  // recovery signal: a transient failure cannot latch red over a map that has
-  // since recovered. Tiles outside the footprint answer 204 and MapLibre treats
-  // those as ordinary empty tiles, so panning off the data is not a failure.
-  map.on("data", (e) => {
-    if (!e.tile || e.sourceId !== "dem") return;
-    tileAnswered = true;
-    if (missing) return;
-    status.className = "";
-    status.hidden = true;
-  });
+  // A 204 is a valid empty tile. It can clear a failure only at the same
+  // coordinates. Drop failures outside the new view, even on a cached pan.
+  const retry = document.getElementById("retry");
+  const failed = new Map();
+  function pruneFailures() {
+    if (!failed.size) return;
+    const visible = map.coveringTiles(map.getSource("dem"));
+    const keys = new Set(visible.map(id => id.canonical.key));
+    for (const key of failed.keys()) if (!keys.has(key)) failed.delete(key);
+  }
 
-  map.on("error", (e) => {
-    tileErrored = true;
-    fail(`Could not load tiles from ${GEOLENS} — ${e.error?.message ?? "request failed"}. Instances older than v1.13.0 send no CORS header on raster tiles, which blocks them here.`, e.error ?? e);
+  // MapLibre does not expose Retry-After here. Retry only on request.
+  retry.onclick = () => {
+    retry.disabled = true;
+    map.refreshTiles("dem", [...failed.values()]);
+  };
+
+  function clearIfRecovered() {
+    if (failed.size || resourceFailed) return;
+    retry.hidden = true;
+    status.hidden = true;
+    status.className = "";
+  }
+  map.on("moveend", () => {
+    if (!failed.size) return;
+    pruneFailures();
+    clearIfRecovered();
+  });
+  map.on("sourcedata", ({ sourceId, tile }) => {
+    if (sourceId !== "dem" || tile?.state !== "loaded") return;
+    failed.delete(tile.tileID.canonical.key);
+    clearIfRecovered();
+  });
+  map.on("error", ({ sourceId, tile, error }) => {
+    if (resourceFailed) return;
+    if (sourceId === "dem" && tile) {
+      const coord = tile.tileID.canonical;
+      failed.set(coord.key, coord);
+      pruneFailures();
+      if (!failed.size) return clearIfRecovered();
+      retry.hidden = false;
+      retry.disabled = false;
+    } else {
+      resourceFailed = true;
+      retry.hidden = true;
+    }
+    fail("Could not load all elevation tiles for this view. Check the dataset, permissions and cross-origin settings.", error);
   });
 </script>
 </body>

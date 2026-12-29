@@ -149,9 +149,9 @@ jobs:
               f"GeoLens [{released}]({notes}) is out, and the public demo is redeployed from it.",
               f"This moves every client pin from {since} (what `main` pins) to {released}.",
               "`ci/check-pins.py --bump` rewrote the files below, which are the ones its patterns",
-              "match. Once PyPI and npm serve the new packages, the release workflow dispatches",
-              "**Verify examples** on this branch: all three engines, the Python, notebook, MCP and",
-              "CLI checks. A push here re-runs it the usual way.",
+              "match. Once all four packages are available and the demo is healthy at that version,",
+              "the release workflow dispatches **Verify examples** on this branch. Each further",
+              "push to this pull request runs all three browsers and the Python, notebook, MCP and CLI checks.",
               "",
               "## Before merging",
               "",
@@ -162,7 +162,8 @@ jobs:
               "      sections of `python/README.md` and `typescript/README.md`, the `note` in",
               "      `ci/fixtures.json`, and the capture line of the transcript in `mcp/README.md`",
               "      if it was re-captured.",
-              "- [ ] Merge once the required checks are green.",
+              "- [ ] Merge only when all required checks pass and **Verify examples** shows the",
+              "      latest commit passed in Chromium, Firefox and WebKit. Check all three summary rows.",
               "",
               "## Files bumped",
               "",
@@ -237,25 +238,17 @@ jobs:
       # redeployed separately and can lag the release, so it must also report
       # the released version before the sweep starts.
       - name: Wait for the packages, then run the sweep on the branch
+        id: dispatch
         if: steps.bump.outputs.released != ''
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASED: ${{ steps.bump.outputs.released }}
           NUMBER: ${{ steps.pr.outputs.number }}
         run: |
-          published() {
-            for package in geolens geolens-cli geolens-mcp; do
-              curl -sf --max-time 20 -o /dev/null "https://pypi.org/pypi/${package}/${RELEASED}/json" || return 1
-            done
-            curl -sf --max-time 20 -o /dev/null "https://registry.npmjs.org/@geolens/sdk/${RELEASED}" || return 1
-            demo="$(curl -sf --max-time 20 -A 'geolens-examples-release-dispatch' https://demo.getgeolens.com/api/health \
-              | python3 -c 'import json, sys; print(json.load(sys.stdin).get("version", ""))')" || return 1
-            [ "$demo" = "$RELEASED" ]
-          }
           # A deadline rather than a count, so stalled probes can't stretch it.
           deadline=$((SECONDS + 1800))
           while [ "$SECONDS" -lt "$deadline" ]; do
-            if published; then
+            if bash ci/check-release.sh "$RELEASED"; then
               gh workflow run verify.yml --ref "$BRANCH"
               echo "- packages published; Verify examples dispatched on ${BRANCH}" >> "$GITHUB_STEP_SUMMARY"
               exit 0
@@ -263,5 +256,7 @@ jobs:
             sleep 60
           done
           # The issues endpoint, so the note lands on the fallback issue too.
-          gh api "repos/${GITHUB_REPOSITORY}/issues/${NUMBER}/comments" -f body="PyPI, npm or the demo still did not serve ${RELEASED} after 30 minutes, so no sweep ran. Once all four packages are published and the demo reports ${RELEASED}, run \`gh workflow run verify.yml --ref ${BRANCH}\` to verify all three browser engines." >/dev/null
+          gh api "repos/${GITHUB_REPOSITORY}/issues/${NUMBER}/comments" -f body="PyPI, npm or the demo still did not serve ${RELEASED} after 30 minutes, so no sweep ran. Once all four packages are published and the demo reports a healthy ${RELEASED}, run \`gh workflow run verify.yml --ref ${BRANCH}\` to verify all three browser engines." >/dev/null
           echo "- packages or demo not at ${RELEASED} after 30 minutes; no sweep dispatched" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::No sweep ran. Once publication and deployment finish, run gh workflow run verify.yml --ref ${BRANCH}"
+          exit 1

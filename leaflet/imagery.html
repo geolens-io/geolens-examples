@@ -61,16 +61,10 @@
 
   const map = L.map("map").setView([40.69, -74.04], 11); // New York harbour; [lat, lng]
 
-  // Leaflet requests each tile by assigning to an <img> element's src, and a
-  // plain <img> is not subject to CORS, so this example rendered even on
-  // GeoLens versions whose /raster-tiles route sent no CORS header. Since
-  // v1.13.0 the route does send one (geolens#1464), which is what MapLibre
-  // and any other WebGL or fetch()-based loader needs.
-  //
-  // Reading pixels back is where it matters here: `crossOrigin: true` below,
-  // or getImageData() on a canvas these tiles were drawn into, both need the
-  // header and both fail against a pre-1.13.0 instance.
+  // Anonymous CORS keeps empty edge tiles from triggering opaque response
+  // errors in Firefox. Cross-origin tiles require GeoLens v1.13.0 or newer.
   const tiles = L.tileLayer(await tileTemplate(), {
+    crossOrigin: "anonymous",
     tileSize: 256,
     maxZoom: 20,
     attribution: "Contains modified Copernicus Sentinel data",

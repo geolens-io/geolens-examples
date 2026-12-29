@@ -13,6 +13,7 @@
     /* Page shell: what this is, whether it loaded, where the data came from. */
     #hud { position: absolute; z-index: 2; left: 10px; bottom: 10px; max-width: 44ch; padding: 8px 11px; border-radius: 6px; background: rgba(11, 14, 18, .82); color: #e6edf3; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
     #hud p { margin: 3px 0 0; font-size: 12px; color: #93a1b0; }
+    .ol-zoom button { width: 34px; height: 34px; display: grid; place-items: center; line-height: 1; }
     #hud a { color: #4da3ff; }
     #hud .err { color: #ff9d9d; }
   </style>
@@ -60,19 +61,10 @@
   }
 
   const scene = new ol.layer.Tile({
-    // No `crossOrigin` here, which keeps this example working against any
-    // instance. OpenLayers loads XYZ tiles into <img> elements, and
-    // without a crossOrigin value the browser displays them whether or
-    // not the server sends Access-Control-Allow-Origin.
-    //
-    // The cost is that the tiles taint the canvas they are drawn into, so
-    // anything reading pixels back fails: layer.getData(),
-    // map.forEachLayerAtPixel(), exporting the map to a PNG. Those need
-    // `crossOrigin: "anonymous"`, which in turn needs the CORS header.
-    // GeoLens has sent it on raster tiles since v1.13.0 (geolens#1464),
-    // so set it against a current instance and leave it off against an
-    // older one.
+    // Anonymous CORS keeps empty edge tiles from triggering opaque response
+    // errors in Firefox. Cross-origin tiles require GeoLens v1.13.0 or newer.
     source: new ol.source.XYZ({
+      crossOrigin: "anonymous",
       url: await tileTemplate(),
       attributions: "Contains modified Copernicus Sentinel data",
       tileSize: 256,

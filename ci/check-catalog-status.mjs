@@ -60,7 +60,7 @@ try {
     await search.close();
   }
 
-  for (const state of ["loading", "empty", "http-error", "network-error", "partial", "selection-error"]) {
+  for (const state of ["loading", "empty", "http-error", "network-error", "partial", "endpoints", "selection-error"]) {
     const page = await browser.newPage();
     page.setDefaultTimeout(10000);
     const pageErrors = [];
@@ -73,7 +73,13 @@ try {
         if (state === "loading") await hold;
         if (state === "network-error") return route.abort();
         if (state === "http-error") return route.fulfill({ status: 503, json: { detail: "Unavailable" } });
-        const features = ["partial", "selection-error"].includes(state) ? [record("first"), record("second")] : [];
+        const features = ["partial", "endpoints", "selection-error"].includes(state) ? [record("first"), record("second")] : [];
+        if (state === "endpoints") {
+          features[0].properties.distributions.push(
+            { title: "CSV", url: "https://demo.getgeolens.com/api/export?format=csv" },
+            { title: "Download", url: "export?format=json" },
+          );
+        }
         return route.fulfill({ json: { type: "FeatureCollection", features,
           links: state === "partial" ? [{ rel: "next", href: "?offset=2" }] : [] } });
       }
@@ -86,6 +92,18 @@ try {
       if (url.pathname.startsWith("/api/tiles/")) return route.fulfill({ status: 204 });
       if (url.pathname === "/api/collections/second" && state === "selection-error") {
         return route.fulfill({ status: 503, json: { detail: "Unavailable" } });
+      }
+      if (state === "endpoints") {
+        const links = [{ rel: "root", href: "/api/" }];
+        if (url.pathname === "/api/collections/first") {
+          links.push(
+            { rel: "enclosure", title: "Download", href: "/api/export?format=csv" },
+            { rel: "tiles", href: record("first").properties.distributions[0].url },
+            { rel: "related", title: "Archive", href: "file:///archive" },
+            { rel: "related", title: "Script", href: "javascript:void(0)" },
+          );
+        }
+        return route.fulfill({ json: { links } });
       }
       return route.fulfill({ json: { features: [], links: [] } });
     });
@@ -106,7 +124,24 @@ try {
         if (state === "http-error") assert.match(await status.innerText(), /503/);
       } else {
         await page.waitForFunction(() => document.body.dataset.dataset === "first");
-        if (state === "partial") {
+        if (state === "endpoints") {
+          const links = page.locator("#meta a");
+          const destinations = () => links.evaluateAll((anchors) => anchors.map((a) => [a.textContent, a.href]));
+          const root = ["root", "https://demo.getgeolens.com/api/"];
+          assert.deepEqual(await destinations(), [
+            root,
+            ["Download", "https://demo.getgeolens.com/api/export?format=csv"],
+            ["Download", "https://demo.getgeolens.com/api/export?format=json"],
+          ]);
+          assert.deepEqual(await page.locator("#meta code").allTextContents(),
+            Array(2).fill(record("first").properties.distributions[0].url));
+          for (const label of ["Archive", "Script"]) {
+            assert.equal(await page.locator("#meta li").getByText(label, { exact: true }).count(), 1);
+          }
+          await picker.selectOption("second");
+          await page.waitForFunction(() => document.body.dataset.dataset === "second");
+          assert.deepEqual(await destinations(), [root], "second dataset has no exports");
+        } else if (state === "partial") {
           assert.match(await status.innerText(), /first 2 datasets; more/);
           assert.match(await page.locator("#fields").innerText(), /vei: integer\ndamage: number/);
           assert.equal(await page.locator("#meta a").count(), 0, "templates must not be clickable");

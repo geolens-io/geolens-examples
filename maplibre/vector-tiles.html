@@ -13,6 +13,7 @@
     #hud p { margin: 3px 0 0; font-size: 12px; color: #93a1b0; }
     #hud a { color: #4da3ff; }
     #hud .err { color: #ff9d9d; }
+    #retry { min-height: 36px; margin-top: 6px; }
   </style>
   <script type="importmap">
     {
@@ -27,6 +28,7 @@
 <div id="hud">
   <strong>MapLibre GL JS — vector tiles (MVT)</strong>
   <p id="status" role="status">Loading NYC subway lines from the GeoLens demo…</p>
+  <button id="retry" type="button" hidden>Retry missing tiles</button>
   <p>MTA via data.ny.gov · <a href="https://demo.getgeolens.com/datasets/39e1319e-54ad-4431-9efc-f5eef7910fdb">dataset</a> · <a href="../index.html">gallery</a> · <a href="https://github.com/geolens-io/geolens">GeoLens on GitHub</a> · <a href="https://github.com/geolens-io/geolens-examples/blob/main/maplibre/vector-tiles.html">source</a></p>
 </div>
 <script type="module">
@@ -89,24 +91,59 @@
 
   map.addControl(new maplibregl.NavigationControl());
 
-  // Clear the line when data actually arrives, rather than when the map goes
-  // idle. MapLibre raises this event only for a tile that came back, so it also
-  // works as the recovery signal: a transient failure cannot latch red over a
-  // map that has since recovered.
-  // Name the source rather than accepting any tile: on a page with more than
-  // one source, a tile from the healthy one would otherwise clear an error
-  // raised by the source that is actually broken.
   const status = document.getElementById("status");
-  map.on("data", (e) => {
-    if (!e.tile || e.sourceId !== "subway") return;
-    status.className = "";
+  let resourceFailed = false;
+
+  // A 204 is a valid empty tile. It can clear a failure only at the same
+  // coordinates. Drop failures outside the new view, even on a cached pan.
+  const retry = document.getElementById("retry");
+  const failed = new Map();
+  function pruneFailures() {
+    if (!failed.size) return;
+    const visible = map.coveringTiles(map.getSource("subway"));
+    const keys = new Set(visible.map(id => id.canonical.key));
+    for (const key of failed.keys()) if (!keys.has(key)) failed.delete(key);
+  }
+
+  // MapLibre does not expose Retry-After here. Retry only on request.
+  retry.onclick = () => {
+    retry.disabled = true;
+    map.refreshTiles("subway", [...failed.values()]);
+  };
+
+  function clearIfRecovered() {
+    if (failed.size || resourceFailed) return;
+    retry.hidden = true;
     status.hidden = true;
+    status.className = "";
+  }
+  map.on("moveend", () => {
+    if (!failed.size) return;
+    pruneFailures();
+    clearIfRecovered();
   });
-  map.on("error", (e) => {
+  map.on("sourcedata", ({ sourceId, tile }) => {
+    if (sourceId !== "subway" || tile?.state !== "loaded") return;
+    failed.delete(tile.tileID.canonical.key);
+    clearIfRecovered();
+  });
+  map.on("error", ({ sourceId, tile, error }) => {
+    if (resourceFailed) return;
+    if (sourceId === "subway" && tile) {
+      const coord = tile.tileID.canonical;
+      failed.set(coord.key, coord);
+      pruneFailures();
+      if (!failed.size) return clearIfRecovered();
+      retry.hidden = false;
+      retry.disabled = false;
+    } else {
+      resourceFailed = true;
+      retry.hidden = true;
+    }
     status.hidden = false;
     status.className = "err";
-    status.textContent = `Could not load tiles from ${GEOLENS} — ${e.error?.message ?? "request failed"}. Check the dataset ID, access permissions and cross-origin settings: https://docs.getgeolens.com/guides/api/auth/`;
-    console.error("GeoLens request failed:", e.error ?? e);
+    status.textContent = "Could not load all subway tiles for this view. Check the dataset, permissions and cross-origin settings.";
+    console.error("GeoLens request failed:", error);
   });
 </script>
 </body>
