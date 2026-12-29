@@ -51,6 +51,10 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The open bump branch can predate this workflow's release probe.
+      - name: Keep the release probe from the dispatch revision
+        id: probe
+        run: cp ci/check-release.sh "$RUNNER_TEMP/check-release.sh"
       # One rolling branch. While its pull request is open, a newer release
       # bumps on top of it, so edits someone already pushed there survive. With
       # no open pull request the branch starts again from main. Only a branch in
@@ -248,7 +252,7 @@ jobs:
           # A deadline rather than a count, so stalled probes can't stretch it.
           deadline=$((SECONDS + 1800))
           while [ "$SECONDS" -lt "$deadline" ]; do
-            if bash ci/check-release.sh "$RELEASED"; then
+            if bash "$RUNNER_TEMP/check-release.sh" "$RELEASED"; then
               gh workflow run verify.yml --ref "$BRANCH"
               echo "- packages published; Verify examples dispatched on ${BRANCH}" >> "$GITHUB_STEP_SUMMARY"
               exit 0

@@ -25,6 +25,7 @@ def workflow_step(workflow, job, step_id):
 
 SCOPE = workflow_step("verify", "browser", "scope")
 ALARM = workflow_step("verify", "alarm", "incident")
+PROBE = workflow_step("release-dispatch", "pins", "probe")
 DISPATCH = workflow_step("release-dispatch", "pins", "dispatch")
 
 
@@ -40,9 +41,10 @@ class Sweeps(unittest.TestCase):
         self.env = dict(
             PATH=f"{self.work}:{os.environ['PATH']}", RELEASED=version, BRANCH="chore/pins-auto",
             HEALTH=json.dumps({"version": version, "status": "healthy"}),
-            GITHUB_ENV="env", GITHUB_OUTPUT="output", GITHUB_STEP_SUMMARY="summary",
+            RUNNER_TEMP=str(self.work), GITHUB_ENV="env", GITHUB_OUTPUT="output", GITHUB_STEP_SUMMARY="summary",
             GITHUB_REPOSITORY="owner/examples", NUMBER="42", TITLE=ALARM["env"]["TITLE"],
         )
+        self.run_number = 100
         (self.work / "issue").write_text("{}")
         self.stub("curl", r"""
 url="${!#}"
@@ -82,12 +84,17 @@ esac
         return (self.work / "commands").read_text() if (self.work / "commands").exists() else ""
 
     def test_late_registry_then_dispatch(self):
+        # An open bump branch can predate the helper in the current workflow.
+        self.step(PROBE)
+        (self.work / "ci").unlink()
         output = self.step(DISPATCH, MISSING="geolens-mcp", DELAYED="1")
         self.assertEqual((self.work / "requests").read_text().count("geolens-mcp"), 2)
         self.assertIn("workflow run verify.yml --ref chore/pins-auto", output)
 
     def test_timeout_comments_and_fails(self):
+        self.step(PROBE)
         output = self.step(DISPATCH, ok=False, MISSING="npmjs")
+        self.assertIn("registry.npmjs.org", (self.work / "requests").read_text())
         self.assertIn("issues/42/comments", output)
         self.assertNotIn("\nworkflow run", "\n" + output)
 
@@ -112,9 +119,24 @@ esac
         self.assertEqual((self.work / "env").read_text().splitlines(),
                          ["BROWSERS=chromium"] + [f"BROWSERS={FULL}"] * 3)
 
-    def alarm(self, browsers, result, failed=""):
-        return self.step(ALARM, GITHUB_EVENT_NAME="schedule", BROWSERS=browsers, FAILED_ENGINES=failed,
+    def alarm(self, browsers, result, failed="", *, number=None, event="schedule"):
+        self.run_number = self.run_number + 1 if number is None else number
+        return self.step(ALARM, GITHUB_EVENT_NAME=event, GITHUB_RUN_NUMBER=str(self.run_number),
+                         BROWSERS=browsers, FAILED_ENGINES=failed,
                          RESULTS=json.dumps({"browser": {"result": result}}))
+
+    def test_a_pass_started_before_a_reseed_cannot_close_its_failure(self):
+        self.alarm("chromium", "failure", number=102, event="repository_dispatch")
+        self.assertNotIn("issue close", self.alarm(FULL, "success", number=101))
+        self.assertIn("issue close 42", self.alarm(FULL, "success", number=103))
+
+    def test_keep_latest_failure_and_widest_scope_on_out_of_order_runs(self):
+        self.alarm("chromium", "failure", number=101)
+        self.alarm("chromium", "failure", number=104, event="repository_dispatch")
+        self.alarm(FULL, "failure", "webkit", number=102)
+        self.assertNotIn("issue close", self.alarm(FULL, "success", number=103))
+        self.assertNotIn("issue close", self.alarm("chromium", "success", number=105))
+        self.assertIn("issue close 42", self.alarm(FULL, "success", number=106))
 
     def test_firefox_recovery(self):
         self.alarm(FULL, "failure", "firefox")

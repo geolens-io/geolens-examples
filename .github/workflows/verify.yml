@@ -279,24 +279,38 @@ jobs:
           if [[ -n "$existing" && "$original" != *"$chromium_only"* ]]; then
             required="$full"
           fi
+          # A Monday sweep can start before a reseed and finish after it.
+          # The workflow run number orders starts across both triggers.
+          last_failure=0
+          if [[ "$original" =~ Latest\ failed\ run:\ ([1-9][0-9]*)\. ]]; then
+            last_failure=${BASH_REMATCH[1]}
+          fi
           if [[ -z "$failed" ]]; then
-            if [[ -n "$existing" && "$BROWSERS" == "$required" ]]; then
+            if [[ -n "$existing" && "$BROWSERS" == "$required" ]] && (( GITHUB_RUN_NUMBER > last_failure )); then
               gh issue close "$existing" --comment "Green again in $BROWSERS: $RUN"
             fi
             exit 0
           fi
+          latest=$((GITHUB_RUN_NUMBER > last_failure ? GITHUB_RUN_NUMBER : last_failure))
           body="$(printf '%s\n' \
             "The ${GITHUB_EVENT_NAME} run of **Verify examples** on \`main\` failed in: ${failed}." \
             "Failed browser engines: ${FAILED_ENGINES:-none reported}." \
             "Required browsers: ${required}." \
+            "Latest failed run: ${latest}." \
             "" \
             "Run: ${RUN}" \
             "" \
             "Read the **Preflight the demo fixtures** step first (AGENTS.md, rule 10). When it names a fixture" \
             "that moved, the demo was reset and the IDs need swapping. Exit 75 means the demo was down.")"
           if [[ -n "$existing" ]]; then
-            if [[ "$required" == "$full" && "$original" == *"$chromium_only"* ]]; then
-              gh issue edit "$existing" --body "${original/"$chromium_only"/Required browsers: $full.}"
+            updated=${original/"$chromium_only"/"Required browsers: $required."}
+            if (( last_failure == 0 )); then
+              updated+=$'\n'"Latest failed run: ${latest}."
+            elif (( latest > last_failure )); then
+              updated=${updated/"Latest failed run: $last_failure."/"Latest failed run: $latest."}
+            fi
+            if [[ "$updated" != "$original" ]]; then
+              gh issue edit "$existing" --body "$updated"
             fi
             gh issue comment "$existing" --body "$body"
           else

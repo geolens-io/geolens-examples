@@ -589,7 +589,7 @@
     {
       audience: "web-developer", group: "tiles", tool: "Leaflet 1.9",
       title: "Raster tiles in Leaflet",
-      blurb: "L.tileLayer against the XYZ template. Leaflet loads tiles as plain images, which is why it draws raster even from instances that send no CORS header.",
+      blurb: "Load Sentinel-2 tiles with L.tileLayer. This example requests anonymous images, so a separate tile host must allow cross-origin reads.",
       tag: "XYZ raster", kind: "raster",
       address: "/raster-tiles/{id}/tiles/{z}/{x}/{y}.png",
       thumb: "assets/leaflet-imagery.jpg",
@@ -609,7 +609,7 @@
     {
       audience: "web-developer", group: "tiles", tool: "OpenLayers 10",
       title: "Raster tiles in OpenLayers",
-      blurb: "ol.source.XYZ against the tile template, with the crossOrigin trade-off spelled out: set it and you can read pixels back, leave it and the tiles just draw.",
+      blurb: "Use ol.source.XYZ with anonymous crossOrigin so the canvas can read tile pixels. A separate tile host must allow cross-origin reads.",
       tag: "XYZ raster", kind: "raster",
       address: "/raster-tiles/{id}/tiles/{z}/{x}/{y}.png",
       thumb: "assets/openlayers-imagery.jpg",

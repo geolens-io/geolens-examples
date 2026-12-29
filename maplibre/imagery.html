@@ -145,21 +145,24 @@
 
   map.addControl(new maplibregl.NavigationControl());
 
-  // A 204 is a valid empty tile. It can clear a failure only at the same
-  // coordinates. Drop failures outside the new view, even on a cached pan.
+  // A 204 recovers only its own tile. Keep failed parents while MapLibre
+  // uses them as fallbacks. coveringTiles() lists only the ideal zoom.
   const retry = document.getElementById("retry");
   const failed = new Map();
   function pruneFailures() {
-    if (!failed.size) return;
-    const visible = map.coveringTiles(map.getSource("dem"));
-    const keys = new Set(visible.map(id => id.canonical.key));
-    for (const key of failed.keys()) if (!keys.has(key)) failed.delete(key);
+    for (const [key, tile] of failed) if (tile.uses === 0) failed.delete(key);
   }
 
-  // MapLibre does not expose Retry-After here. Retry only on request.
   retry.onclick = () => {
     retry.disabled = true;
-    map.refreshTiles("dem", [...failed.values()]);
+    map.refreshTiles("dem", [...failed.values()].map(tile => tile.tileID.canonical));
+    // A 404 with a cached fallback can finish without a tile or idle event.
+    function enableWhenReady() {
+      if (!retry.disabled) return;
+      if (!failed.size || map.isSourceLoaded("dem")) retry.disabled = false;
+      else setTimeout(enableWhenReady, 100);
+    }
+    enableWhenReady();
   };
 
   function clearIfRecovered() {
@@ -168,7 +171,7 @@
     status.hidden = true;
     status.className = "";
   }
-  map.on("moveend", () => {
+  map.on("idle", () => {
     if (!failed.size) return;
     pruneFailures();
     clearIfRecovered();
@@ -182,7 +185,7 @@
     if (resourceFailed) return;
     if (sourceId === "dem" && tile) {
       const coord = tile.tileID.canonical;
-      failed.set(coord.key, coord);
+      failed.set(coord.key, tile);
       pruneFailures();
       if (!failed.size) return clearIfRecovered();
       retry.hidden = false;
