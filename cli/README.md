@@ -28,15 +28,12 @@ dataset. Use its ID and column names when adapting the other examples.
 | [`geolens.yaml`](geolens.yaml) | Two Natural Earth layers declared as a catalog. Comments explain each field that carries a decision. |
 | [`github-actions.yml`](github-actions.yml) | A workflow for *your* repo: validate and preview on a PR, apply on a push to main. |
 
-The manifest points at pinned Natural Earth GeoJSON on `raw.githubusercontent.com`, because `apply`
-sends the document and nothing else. The server fetches the data itself, so every source has to be
-a URI the server can already reach. A scheme-less path in a manifest is resolved against the
+The supplied version 1 manifest points at pinned Natural Earth GeoJSON on
+`raw.githubusercontent.com`. The CLI sends only the manifest, so the server
+must be able to fetch each source. A scheme-less path in a manifest is resolved against the
 *server's* staging directory, not yours, and the CLI warns when it sees one, on stderr and only outside
 `--json` mode. `geolens publish <file>` is the command that actually uploads a local file; see
 [Publish a single file](https://docs.getgeolens.com/guides/cli/#publish-a-single-file).
-This describes a version 1 manifest, which every example here uses. From GeoLens 1.35.0 a
-version 2 manifest (still a preview) also uploads the local files it names, and
-`apply --dry-run` uploads them before requesting the preview.
 
 ## The three commands
 
@@ -59,7 +56,12 @@ path, which is what an editor wants for completion.
 ### Preview the supplied version 1 manifest
 
 Check [credentials for preview and apply](#credentials-for-preview-and-apply)
-first. The supplied countries layer requests public visibility.
+first. The supplied countries layer requests public visibility. Previewing
+this version 1 manifest leaves the catalog unchanged.
+
+If you switch to [version 2 (preview)](https://docs.getgeolens.com/guides/cli/),
+`apply --dry-run` **uploads local files** before requesting the preview
+(GeoLens v1.35.0 or newer). Check the destination before sending sensitive data.
 
 ```bash
 uvx --from geolens-cli==1.37.0 geolens --json apply --dry-run cli/geolens.yaml
@@ -77,17 +79,16 @@ the apply can disagree.
 `--json` goes *before* the subcommand. It is a global option, so `geolens --json apply` works and
 `geolens apply --json` is an error.
 
-### `apply`: the write
+### Apply the supplied version 1 manifest
 
 ```bash
 uvx --from geolens-cli==1.37.0 geolens --json apply cli/geolens.yaml
 ```
 
-Same request without `dry_run`. Applying an unchanged entry skips rather than re-importing, so this
-is safe to run on every push. It reconciles *declared configuration*, though, not data: if a source
-URL serves new contents while the manifest is byte-identical, apply still skips it. From GeoLens
-1.18.0 a `vector` source can carry a `checksum` (`sha256:<digest>`) for that case. GeoLens never
-checks it against the file; changing it is what makes apply see an update
+For this version 1 manifest, `apply` skips an unchanged entry even if the source URL
+now serves different data. On GeoLens v1.18.0 or newer, change the `vector`
+source's `checksum` (`sha256:<digest>`) to trigger an update. GeoLens does
+not verify the checksum against the file
 ([Manifest schema (v1)](https://docs.getgeolens.com/guides/cli/#manifest-schema-v1)).
 
 `geolens refresh <dataset-id>` re-pulls datasets that keep an upstream binding (a WFS/ArcGIS/OGC API
@@ -102,6 +103,18 @@ update is still held: it comes back `blocked` with its run id, nothing is queued
 exits 6. Add `--wait` to follow each run to its end; a newly held one prints why, with the
 `geolens refresh <dataset> --accept-blocked-run <run-id>` command that accepts it, and the command
 exits 6.
+
+### Before upgrading a version 2 workflow
+
+Pause scheduled version 2 publishes before [upgrading](https://docs.getgeolens.com/guides/quickstart/upgrade/)
+to the upcoming GeoLens 1.38. An unchanged entry can restore access that someone removed
+in GeoLens, depending on the publishing account's permissions and intervening data edits.
+Preview each manifest on the upgraded instance with the permissions the schedule uses.
+Review every `update` for data replacement and sharing changes, especially `A057`
+(wider access). A restricted publish key can instead report `skip` with `A056`
+and leave sharing unchanged. [Check the publishing rules](https://docs.getgeolens.com/guides/cli/).
+Reconcile edits with the source before changing sharing fields to avoid overwriting
+those edits. Resume only the schedules you reviewed.
 
 ## Authenticating non-interactively
 
@@ -167,10 +180,23 @@ whose secrets GitHub hands only to runs that target the branch you restrict it t
 One GitHub Actions detail worth copying rather than rediscovering: the `secrets` context cannot be
 read from an `if:` condition. The secrets go into job-level `env`, and the steps guard on
 `env.GEOLENS_API_KEY != ''`. Writing `if: ${{ secrets.GEOLENS_API_KEY != '' }}` does not work.
-The two jobs sign in with `geolens login --api-key - --no-keyring`. They log only
-status fields and counts because a version 2 report can contain private share links.
-The main job requires `dry_run: false` in the response. Remove `dry_run: true` from
-a version 2 manifest before merging, even if the preview passed.
+
+Both jobs sign in with `geolens login --api-key - --no-keyring`. A successful preview
+must report `dry_run: true` and an apply must report `dry_run: false`. Remove
+`dry_run: true` from a version 2 manifest before merging.
+
+### Reading the workflow log
+
+Review the action counts and message codes even on a green run. A warning such as
+`A057` needs review before merging. After an apply, check `retention_paused` for
+the number of rules the CLI reported as paused.
+
+When the CLI fails, the step keeps its exit code. If the server accepted the request, some
+entries may have published. Check the job IDs in Jobs before retrying, especially
+if `failed_stage` is `wait` or a job ended `blocked` (exit 6).
+
+The workflow discards the full report, including private share links and embed code.
+If you need one-time links, arrange to save them privately before publishing.
 
 ### Credentials for preview and apply
 
