@@ -10,10 +10,9 @@
     main { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
     h1 { font-size: 1.1rem; font-weight: 600; margin: 0 0 16px; }
 
-    /* The whole responsive trick: give the wrapper the shape, let the iframe
-       fill it. `aspect-ratio` replaced the old padding-top hack in 2021 and
-       needs no absolute positioning. The map reflows to any container width. */
-    .embed { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #1a2029; }
+    /* On narrow touch screens a strict 16:9 frame puts the attribution
+       toggle over the fullscreen button. Keep room for both controls. */
+    .embed { position: relative; width: 100%; min-height: 270px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #1a2029; }
     .embed iframe { width: 100%; height: 100%; border: 0; display: block; }
 
     /* The placeholder sits UNDER the iframe and is simply uncovered: the iframe

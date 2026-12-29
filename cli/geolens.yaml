@@ -12,10 +12,9 @@ catalog:
   organization: GeoLens Examples
 
 datasets:
-  # `key` is this entry's identity across every apply. GeoLens matches an
-  # incoming entry to an existing dataset by key and fingerprints the rest, so
-  # re-applying an unchanged entry answers `skip` rather than importing a second
-  # copy. Retitle freely; change the key and you have asked for a new dataset.
+  # In this version 1 manifest, GeoLens matches datasets by key and skips
+  # unchanged entries. Keep the key when you retitle a dataset. A different
+  # key requests a new dataset.
   - key: ne-110m-countries
     title: Countries (Natural Earth 110m)
     description: World country polygons at 1:110m, the coarsest Natural Earth scale.

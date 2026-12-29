@@ -26,7 +26,11 @@ python3 -m http.server 8000
 ```
 
 Open [the local gallery](http://localhost:8000/) or [the subway map](http://localhost:8000/maplibre/features.html).
-Click a station to see its attributes. Browser examples need no build step.
+Pick **1 Av (L)** from the station list to see its daytime route and source data.
+To try a local edit, change `"circle-color"` in [maplibre/features.html](maplibre/features.html)
+from `"#ffd166"` to `"#ff66cc"`, save and reload. The station dots turn pink.
+The data still comes from the demo. Browser examples need no build step.
+
 If you copy [the COPC viewer](copc/), keep its WebAssembly decoder and license beside the HTML.
 The [static PMTiles page](maplibre/pmtiles.html) needs its [tile archive](maplibre/subway-lines.pmtiles) too.
 
@@ -46,30 +50,34 @@ Select a task to see the source code. **Live** opens the working example.
 
 | Tool | Task and source | Run it |
 | --- | --- | --- |
-| MapLibre | [Inspect individual GeoJSON features](maplibre/features.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/features.html) |
+| MapLibre | [Choose a station and inspect its GeoJSON](maplibre/features.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/features.html) |
 | MapLibre | [Load the visible area and zoom out to clusters](maplibre/features-viewport.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/features-viewport.html) |
 | MapLibre | [Load a saved style and inspect Manhattan building heights](maplibre/saved-style.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/saved-style.html) |
 | MapLibre | [Draw vector tiles from PostGIS](maplibre/vector-tiles.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/vector-tiles.html) |
-| MapLibre | [Shade terrain from elevation tiles](maplibre/imagery.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/imagery.html) |
+| MapLibre | [Shade terrain and retry missing elevation tiles](maplibre/imagery.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/imagery.html) |
 | MapLibre | [Read a local PMTiles archive](maplibre/pmtiles.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/pmtiles.html) |
 | MapLibre | [Stream a live PMTiles export](maplibre/pmtiles-live.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/pmtiles-live.html) |
 | Leaflet | [Load GeoJSON with `L.geoJSON`](leaflet/features.html) | [Live](https://geolens-io.github.io/geolens-examples/leaflet/features.html) |
-| Leaflet | [Draw raster tiles as images](leaflet/imagery.html) | [Live](https://geolens-io.github.io/geolens-examples/leaflet/imagery.html) |
-| OpenLayers | [Reproject features on read](openlayers/features.html) | [Live](https://geolens-io.github.io/geolens-examples/openlayers/features.html) |
-| OpenLayers | [Load XYZ raster tiles across origins](openlayers/imagery.html) | [Live](https://geolens-io.github.io/geolens-examples/openlayers/imagery.html) |
+| Leaflet | [Draw cross-origin raster images](leaflet/imagery.html) | [Live](https://geolens-io.github.io/geolens-examples/leaflet/imagery.html) |
+| OpenLayers | [Reproject features and zoom in on a station](openlayers/features.html) | [Live](https://geolens-io.github.io/geolens-examples/openlayers/features.html) |
+| OpenLayers | [Zoom through cross-origin XYZ imagery](openlayers/imagery.html) | [Live](https://geolens-io.github.io/geolens-examples/openlayers/imagery.html) |
 | ArcGIS Maps SDK | [Connect an `OGCFeatureLayer`](arcgis-js/features.html) | [Live](https://geolens-io.github.io/geolens-examples/arcgis-js/features.html) |
 | ArcGIS Maps SDK | [Use a `WebTileLayer` URL template](arcgis-js/imagery.html) | [Live](https://geolens-io.github.io/geolens-examples/arcgis-js/imagery.html) |
 | deck.gl and MapLibre | [Read a classified LiDAR overview from a COPC file](copc/autzen.html) | [Live](https://geolens-io.github.io/geolens-examples/copc/autzen.html) |
 | CesiumJS | [Explore Amsterdam buildings in 3D Tiles](tiles3d/amsterdam.html) | [Live](https://geolens-io.github.io/geolens-examples/tiles3d/amsterdam.html) |
+
+The viewport example follows paging links for meteorite landings until the view is complete
+or it reaches 5,000 points. If a vector, elevation or cluster tile fails, choose
+**Retry missing tiles** to fill gaps in the current view.
 
 ### Search and embeds
 
 | Tool | Task and source | Run it |
 | --- | --- | --- |
 | MapLibre | [Search by phrase and filter by map extent](search/catalog.html) | [Live](https://geolens-io.github.io/geolens-examples/search/catalog.html) |
-| `@geolens/sdk` 1.37.0 | [Inspect queryable fields and draw a dataset](typescript/catalog-map.html) | [Live](https://geolens-io.github.io/geolens-examples/typescript/catalog-map.html) |
-| MapLibre | [Find STAC imagery by footprint and time](stac/browse.html) | [Live](https://geolens-io.github.io/geolens-examples/stac/browse.html) |
-| HTML | [Embed a saved map with its legend](embed/iframe.html) | [Live](https://geolens-io.github.io/geolens-examples/embed/iframe.html) |
+| `@geolens/sdk` 1.37.0 | [Inspect fields and download links for a vector dataset](typescript/catalog-map.html) | [Live](https://geolens-io.github.io/geolens-examples/typescript/catalog-map.html) |
+| MapLibre | [Pick a STAC image by footprint and time](stac/browse.html) | [Live](https://geolens-io.github.io/geolens-examples/stac/browse.html) |
+| HTML | [Embed a responsive map with its legend](embed/iframe.html) | [Live](https://geolens-io.github.io/geolens-examples/embed/iframe.html) |
 | HTML | [Embed a published story](embed/story.html) | [Live](https://geolens-io.github.io/geolens-examples/embed/story.html) |
 
 ### Python and SQL

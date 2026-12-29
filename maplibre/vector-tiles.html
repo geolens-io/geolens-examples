@@ -9,10 +9,12 @@
   <style>
     html, body, #map { margin: 0; height: 100%; }
     /* Page shell: what this is, whether it loaded, where the data came from. */
-    #hud { position: absolute; z-index: 2; left: 10px; bottom: 10px; max-width: 44ch; padding: 8px 11px; border-radius: 6px; background: rgba(11, 14, 18, .82); color: #e6edf3; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    #hud { position: absolute; z-index: 2; left: 10px; right: 10px; bottom: 40px; max-width: 44ch; padding: 8px 11px; border-radius: 6px; background: rgba(11, 14, 18, .9); color: #e6edf3; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    #hud h1 { display: inline; margin: 0; font-size: inherit; }
     #hud p { margin: 3px 0 0; font-size: 12px; color: #93a1b0; }
     #hud a { color: #4da3ff; }
     #hud .err { color: #ff9d9d; }
+    #retry { min-height: 36px; margin-top: 6px; }
   </style>
   <script type="importmap">
     {
@@ -25,8 +27,9 @@
 <body>
 <div id="map"></div>
 <div id="hud">
-  <strong>MapLibre GL JS — vector tiles (MVT)</strong>
+  <h1>MapLibre GL JS — vector tiles (MVT)</h1>
   <p id="status" role="status">Loading NYC subway lines from the GeoLens demo…</p>
+  <button id="retry" type="button" hidden>Retry missing tiles</button>
   <p>MTA via data.ny.gov · <a href="https://demo.getgeolens.com/datasets/39e1319e-54ad-4431-9efc-f5eef7910fdb">dataset</a> · <a href="../index.html">gallery</a> · <a href="https://github.com/geolens-io/geolens">GeoLens on GitHub</a> · <a href="https://github.com/geolens-io/geolens-examples/blob/main/maplibre/vector-tiles.html">source</a></p>
 </div>
 <script type="module">
@@ -89,24 +92,62 @@
 
   map.addControl(new maplibregl.NavigationControl());
 
-  // Clear the line when data actually arrives, rather than when the map goes
-  // idle. MapLibre raises this event only for a tile that came back, so it also
-  // works as the recovery signal: a transient failure cannot latch red over a
-  // map that has since recovered.
-  // Name the source rather than accepting any tile: on a page with more than
-  // one source, a tile from the healthy one would otherwise clear an error
-  // raised by the source that is actually broken.
   const status = document.getElementById("status");
-  map.on("data", (e) => {
-    if (!e.tile || e.sourceId !== "subway") return;
-    status.className = "";
+  let resourceFailed = false;
+
+  // A 204 recovers only its own tile. Keep failed parents while MapLibre
+  // uses them as fallbacks. coveringTiles() lists only the ideal zoom.
+  const retry = document.getElementById("retry");
+  const failed = new Map();
+  function pruneFailures() {
+    for (const [key, tile] of failed) if (tile.uses === 0) failed.delete(key);
+  }
+
+  retry.onclick = () => {
+    retry.disabled = true;
+    map.refreshTiles("subway", [...failed.values()].map(tile => tile.tileID.canonical));
+    // A 404 with a cached fallback can finish without a tile or idle event.
+    function enableWhenReady() {
+      if (!retry.disabled) return;
+      if (!failed.size || map.isSourceLoaded("subway")) retry.disabled = false;
+      else setTimeout(enableWhenReady, 100);
+    }
+    enableWhenReady();
+  };
+
+  function clearIfRecovered() {
+    if (failed.size || resourceFailed) return;
+    retry.hidden = true;
     status.hidden = true;
+    status.className = "";
+  }
+  map.on("idle", () => {
+    if (!failed.size) return;
+    pruneFailures();
+    clearIfRecovered();
   });
-  map.on("error", (e) => {
+  map.on("sourcedata", ({ sourceId, tile }) => {
+    if (sourceId !== "subway" || tile?.state !== "loaded") return;
+    failed.delete(tile.tileID.canonical.key);
+    clearIfRecovered();
+  });
+  map.on("error", ({ sourceId, tile, error }) => {
+    if (resourceFailed) return;
+    if (sourceId === "subway" && tile) {
+      const coord = tile.tileID.canonical;
+      failed.set(coord.key, tile);
+      pruneFailures();
+      if (!failed.size) return clearIfRecovered();
+      retry.hidden = false;
+      retry.disabled = false;
+    } else {
+      resourceFailed = true;
+      retry.hidden = true;
+    }
     status.hidden = false;
     status.className = "err";
-    status.textContent = `Could not load tiles from ${GEOLENS} — ${e.error?.message ?? "request failed"}. Check the dataset ID, access permissions and cross-origin settings: https://docs.getgeolens.com/guides/api/auth/`;
-    console.error("GeoLens request failed:", e.error ?? e);
+    status.textContent = "Could not load all subway tiles for this view. Check the dataset, permissions and cross-origin settings.";
+    console.error("GeoLens request failed:", error);
   });
 </script>
 </body>

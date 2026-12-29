@@ -162,19 +162,10 @@ def fetch_collection(client: httpx.Client, collection_id: str) -> gpd.GeoDataFra
          "features": [...],
          "links": [{"rel": "self", ...}, {"rel": "collection", ...}]}
 
-    Ask for `limit=400` and the first page returns 400 with a
-    `{"rel": "next", "href": "...&after_gid=400"}` link, the second returns
-    96 with no `next` at all. That last page is the one to keep in mind: 96
-    returned against 496 matched, counts differing, nothing left to fetch.
-    Differing counts mean the response is partial, not that another page is
-    waiting, which is why the loop below keys on the link and not on them.
-
-    Paging is keyset-based (`after_gid`), not offset-based, so a page never
-    shifts under you while you read. GeoLens omits the `next` link on the last
-    page, so "follow next until it is gone" terminates on its own, as long as
-    the server is well behaved. This loop does not assume that: a `next` that
-    points back at a page already read would otherwise spin forever, quietly
-    appending the same features until the process runs out of memory.
+    With `limit=400` the last page has 96 stations and no `next` link.
+    Follow the server's `next` link, which may use a cursor or an offset,
+    until it disappears. Reject repeated URLs to avoid an endless loop.
+    https://docs.getgeolens.com/guides/api/ogc/#ogc-api---features
     """
     url = f"{BASE_URL}/api/collections/{collection_id}/items?limit={PAGE_SIZE}"
     features: list[dict] = []

@@ -10,18 +10,19 @@
     html, body { margin: 0; height: 100%; }
     body { display: flex; flex-direction: column; font: 15px system-ui, sans-serif; background: #101820; color: white; }
     header { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 10px 16px; }
+    header h1 { margin: 0; font-size: inherit; }
     #map { flex: 1; min-height: 300px; }
     a { color: #8bd8ff; }
   </style>
 </head>
 <body>
   <header>
-    <strong>Autzen Stadium point cloud</strong>
+    <h1>Autzen Stadium point cloud</h1>
     <a id="dataset" href="https://demo.getgeolens.com/collections">GeoLens dataset</a>
     <span id="status" role="status">Loading COPC…</span>
     <small>Source: <a href="https://github.com/PDAL/data/blob/main/LICENSE">PDAL/data, CC BY 4.0</a></small>
   </header>
-  <div id="map" aria-label="Autzen Stadium LiDAR point cloud"></div>
+  <div id="map" role="main" aria-label="Autzen Stadium LiDAR point cloud"></div>
   <script src="https://cdn.jsdelivr.net/npm/deck.gl@9.4.2/dist.min.js" integrity="sha384-oJyBrWbHADg6XmcHj3WGQzUa7uBMe9iAcQAUngbIjH/RrtPGtAkvid7x/cRga7fk" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/proj4@2.23.0/dist/proj4.js" integrity="sha384-KGba/0m6kKhwuERvWz69nrarKaRxkcEwit9R9pqp5+lKuLqW7TQDkWhbqEMCvo9/" crossorigin="anonymous"></script>
   <script type="importmap">

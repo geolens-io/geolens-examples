@@ -44,9 +44,10 @@
     #fields { margin: 6px 0 0; color: #ffd166; white-space: pre-wrap; }
     ul { margin: 0; padding-left: 16px; }
     a { color: #4da3ff; }
+    #panel li a { display: flex; align-items: center; min-height: 32px; overflow-wrap: anywhere; }
     .health-healthy { color: #6ee7a8; }
     .health-stale, .health-due { color: #ffd166; }
-    .health-error, .health-failing, #tiles { color: #ff8b7e; }
+    .health-missing, .health-inaccessible, .health-error, .health-failing, #tiles { color: #ff8b7e; }
     #tiles:empty { display: none; }
     /* Page shell: where the gallery, the main repo and this file live. */
     .foot { margin: 16px 0 0; font-size: 12px; color: #93a1b0; }
@@ -258,6 +259,7 @@
     fieldList.id = "fields";
 
     const endpoints = el("ul");
+    const destinations = new Set();
     for (const { label, href } of collection.links
       .map((l) => ({ label: l.title ?? l.rel, href: l.href }))
       .concat(props.distributions.map((d) => ({ label: d.title, href: d.url })))) {
@@ -266,6 +268,8 @@
       if (safe && /\{|%7b/i.test(href)) {
         item.append(el("span", `${label} template: `), el("code", href));
       } else if (safe) {
+        if (destinations.has(safe)) continue;
+        destinations.add(safe);
         const anchor = el("a", label);
         anchor.href = safe;
         item.append(anchor);

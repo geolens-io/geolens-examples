@@ -9,10 +9,12 @@
   <style>
     html, body, #map { margin: 0; height: 100%; }
     /* Page shell: what this is, whether it loaded, where the data came from. */
-    #hud { position: absolute; z-index: 2; left: 10px; bottom: 10px; max-width: 44ch; padding: 8px 11px; border-radius: 6px; background: rgba(11, 14, 18, .82); color: #e6edf3; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    #hud { position: absolute; z-index: 2; left: 10px; right: 10px; bottom: 40px; max-width: 44ch; padding: 8px 11px; border-radius: 6px; background: rgba(11, 14, 18, .9); color: #e6edf3; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    #hud h1 { display: inline; margin: 0; font-size: inherit; }
     #hud p { margin: 3px 0 0; font-size: 12px; color: #93a1b0; }
     #hud a { color: #4da3ff; }
     #hud .err { color: #ff9d9d; }
+    #retry { min-height: 36px; margin-top: 6px; }
     #hud .capped { color: #ffd166; }
   </style>
   <script type="importmap">
@@ -26,8 +28,9 @@
 <body>
 <div id="map"></div>
 <div id="hud">
-  <strong>MapLibre GL JS — OGC API Features by viewport</strong>
+  <h1>MapLibre GL JS — OGC API Features by viewport</h1>
   <p id="status" role="status">Loading meteorite landings for this view from the GeoLens demo…</p>
+  <button id="retry" type="button" hidden>Retry missing tiles</button>
   <p>Meteoritical Society via NASA Open Data · <a href="https://demo.getgeolens.com/datasets/c17f7df9-936e-4268-96d3-9e199fe04f81">dataset</a> · <a href="../index.html">gallery</a> · <a href="https://github.com/geolens-io/geolens">GeoLens on GitHub</a> · <a href="https://github.com/geolens-io/geolens-examples/blob/main/maplibre/features-viewport.html">source</a></p>
 </div>
 <script type="module">
@@ -81,10 +84,10 @@
   const MAX_FEATURES = 5000;
 
   // Below this zoom the page stops walking features and shows server-side
-  // clusters instead: one vector tile per view from
+  // clusters instead, in vector tiles from
   //   /api/tiles/clusters/data.<table_name>/{z}/{x}/{y}.pbf
   // The layer inside is named after the table. A clustered point carries
-  // `point_count`; a lone point carries neither, so it counts as one. The
+  // `point_count`; a lone point omits it, so it counts as one. The
   // route also takes a CQL2 `filter` (the same expression the items `filter`
   // takes) to cluster only the matching points.
   const TABLE = "data.meteorite_landings_meteoritical_society";
@@ -143,6 +146,58 @@
   const status = document.getElementById("status");
   const fmt = (n) => n.toLocaleString();
 
+  // A 204 recovers only its own tile. Keep failed parents while MapLibre
+  // uses them as fallbacks. coveringTiles() lists only the ideal zoom.
+  const retry = document.getElementById("retry");
+  const failed = new Map();
+  function pruneFailures() {
+    for (const [key, tile] of failed) if (tile.uses === 0) failed.delete(key);
+  }
+
+  retry.onclick = () => {
+    retry.disabled = true;
+    map.refreshTiles("clusters", [...failed.values()].map(tile => tile.tileID.canonical));
+    // A 404 with a cached fallback can finish without a tile or idle event.
+    function enableWhenReady() {
+      if (!retry.disabled) return;
+      if (!failed.size || map.isSourceLoaded("clusters")) retry.disabled = false;
+      else setTimeout(enableWhenReady, 100);
+    }
+    enableWhenReady();
+  };
+
+  function showClusters() {
+    if (map.getZoom() >= CLUSTER_BELOW_ZOOM) {
+      retry.hidden = true;
+      return;
+    }
+    retry.hidden = !failed.size;
+    status.className = failed.size ? "err" : "";
+    status.textContent = failed.size
+      ? "Could not load all cluster tiles for this view. Zoom in to load individual features."
+      : map.isSourceLoaded("clusters")
+        ? "Server-side clusters at this zoom. Zoom in to load the features themselves."
+        : "Loading cluster tiles…";
+  }
+  map.on("error", ({ sourceId, tile, error }) => {
+    console.error("Map request failed:", error);
+    if (sourceId !== "clusters" || !tile || map.getZoom() >= CLUSTER_BELOW_ZOOM) return;
+    const coord = tile.tileID.canonical;
+    failed.set(coord.key, tile);
+    retry.disabled = false;
+    pruneFailures();
+    showClusters();
+  });
+  map.on("sourcedata", ({ sourceId, tile }) => {
+    if (sourceId !== "clusters" || tile?.state !== "loaded") return;
+    failed.delete(tile.tileID.canonical.key);
+    showClusters();
+  });
+  map.on("idle", () => {
+    pruneFailures();
+    showClusters();
+  });
+
   // Two guards, for two different bugs.
   //
   // `inflight` cancels the previous walk. Without it, panning from Oman to
@@ -168,8 +223,7 @@
     if (map.getZoom() < CLUSTER_BELOW_ZOOM) {
       // The cluster layer draws this view; nothing to hold in the browser.
       map.getSource("meteorites").setData({ type: "FeatureCollection", features: [] });
-      status.className = "";
-      status.textContent = "Server-side clusters at this zoom. Zoom in to load the features themselves.";
+      showClusters();
       return;
     }
     inflight = new AbortController();
@@ -196,10 +250,8 @@
     const features = [];
     let pages = 0;
     let matched = null; // summed per walk when the server states it; null when it never did
-    // From GeoLens 1.18.0 a filtered request (a bbox counts) matching over
-    // 20,000 rows reports the database's estimate and sets
-    // `X-GeoLens-Number-Matched: estimated`, which GeoLens exposes to
-    // cross-origin readers. The `next` links are unaffected.
+    // The upcoming 1.38 release returns exact counts on this route. Older servers can mark estimates.
+    // https://docs.getgeolens.com/guides/api/ogc/#ogc-api---features
     let estimated = false;
     let capped = false;
     // A feature whose geometry touches both sides of the dateline comes back
@@ -209,15 +261,8 @@
     status.className = "";
     status.textContent = "Loading this view…";
     try {
-      // Follow `rel="next"` until it stops appearing. That link is the only
-      // statement the server makes about whether another page exists.
-      // numberMatched and numberReturned are worth reading, and the status
-      // line puts numberMatched next to what the page holds, but they are a
-      // diagnostic: the last page of any walk returns fewer than matched
-      // with no next link, so "counts differ" is not "keep going". Paging
-      // is keyset-based (`after_gid=`), so each page starts where the
-      // previous one ended by row id, and rows inserted or deleted mid-walk
-      // cannot shift the pages under this reader the way an offset would.
+      // Follow rel="next" verbatim, whether it uses a cursor or an offset.
+      // A count alone cannot tell us whether another page exists.
       walk: for (const [i, box] of boxes.entries()) {
         // Duplicates across boxes are only possible once an earlier box has
         // delivered something; before that a next link is more for certain.
@@ -314,12 +359,19 @@
       a.textContent = "See maplibre/vector-tiles.html";
       status.append(" ", a);
     } else {
-      status.textContent = `${fmt(held)} features held · ${pages} page${pages === 1 ? "" : "s"} · numberMatched ${fmt(matched)}`;
+      status.textContent = `${fmt(held)} features held · ${pages} page${pages === 1 ? "" : "s"} · numberMatched ${estimated && !split ? "about " : ""}${fmt(matched)}`;
     }
   }
 
   map.on("load", loadView);
   map.on("moveend", () => {
+    if (map.getZoom() >= CLUSTER_BELOW_ZOOM) {
+      failed.clear();
+      retry.hidden = true;
+    } else {
+      pruneFailures();
+      showClusters();
+    }
     clearTimeout(timer);
     timer = setTimeout(loadView, DEBOUNCE_MS);
   });

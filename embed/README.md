@@ -182,7 +182,7 @@ export function GeoLensMap({
 }) {
   const src = `${host}/m/${shareToken}?embed=true&legend=${legend}`;
   return (
-    <div style={{ position: 'relative', aspectRatio: '16 / 9' }}>
+    <div style={{ position: 'relative', width: '100%', minHeight: 270, aspectRatio: '16 / 9' }}>
       <iframe
         src={src}
         title={title}
