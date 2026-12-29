@@ -61,6 +61,20 @@ try {
   }), "The embedded map's fullscreen button is clipped or covered");
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   console.log("Mobile embed controls fit the frame");
+
+  for (const [path, attribution] of [
+    ["maplibre/vector-tiles.html", ".maplibregl-ctrl-attrib"],
+    ["leaflet/imagery.html", ".leaflet-control-attribution"],
+    ["openlayers/imagery.html", ".ol-attribution"],
+  ]) {
+    await phone.goto(`${base}/${path}`, { waitUntil: "domcontentloaded" });
+    await phone.locator(attribution).waitFor({ timeout: 15000 });
+    const panel = await phone.locator("#hud").boundingBox();
+    const credit = await phone.locator(attribution).boundingBox();
+    assert.ok(panel.y + panel.height <= credit.y || panel.x + panel.width <= credit.x,
+      `${path}: the information panel covers the map attribution`);
+  }
+  console.log("Mobile map attributions are clear of the information panel");
 } finally {
   await browser.close();
 }

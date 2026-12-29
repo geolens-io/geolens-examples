@@ -24,7 +24,8 @@
       white-space: pre;
     }
     /* Page shell: what this is, whether it loaded, where the data came from. */
-    #hud { position: absolute; z-index: 2; left: 10px; bottom: 10px; max-width: 44ch; padding: 8px 11px; border-radius: 6px; background: rgba(11, 14, 18, .82); color: #e6edf3; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    #hud { position: absolute; z-index: 2; left: 10px; right: 10px; bottom: 48px; max-width: 44ch; padding: 8px 11px; border-radius: 6px; background: rgba(11, 14, 18, .9); color: #e6edf3; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    #hud h1 { display: inline; margin: 0; font-size: inherit; }
     #hud p { margin: 3px 0 0; font-size: 12px; color: #93a1b0; }
     .ol-zoom button { width: 34px; height: 34px; display: grid; place-items: center; line-height: 1; }
     #hud a { color: #4da3ff; }
@@ -35,7 +36,7 @@
 <div id="map"></div>
 <div id="popup" class="popup"></div>
 <div id="hud">
-  <strong>OpenLayers — OGC API Features</strong>
+  <h1>OpenLayers — OGC API Features</h1>
   <p id="status" role="status">Loading NYC subway lines and stations from the GeoLens demo…</p>
   <p>MTA via data.ny.gov · datasets <a href="https://demo.getgeolens.com/datasets/39e1319e-54ad-4431-9efc-f5eef7910fdb">lines</a>, <a href="https://demo.getgeolens.com/datasets/4e7cba4c-4caa-4609-b5c4-3c6cd252697c">stations</a> · bigger collections: <a href="../maplibre/features-viewport.html">viewport loader</a> · <a href="../index.html">gallery</a> · <a href="https://github.com/geolens-io/geolens">GeoLens on GitHub</a> · <a href="https://github.com/geolens-io/geolens-examples/blob/main/openlayers/features.html">source</a></p>
 </div>

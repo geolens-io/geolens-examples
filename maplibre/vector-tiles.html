@@ -9,7 +9,8 @@
   <style>
     html, body, #map { margin: 0; height: 100%; }
     /* Page shell: what this is, whether it loaded, where the data came from. */
-    #hud { position: absolute; z-index: 2; left: 10px; bottom: 10px; max-width: 44ch; padding: 8px 11px; border-radius: 6px; background: rgba(11, 14, 18, .82); color: #e6edf3; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    #hud { position: absolute; z-index: 2; left: 10px; right: 10px; bottom: 40px; max-width: 44ch; padding: 8px 11px; border-radius: 6px; background: rgba(11, 14, 18, .9); color: #e6edf3; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    #hud h1 { display: inline; margin: 0; font-size: inherit; }
     #hud p { margin: 3px 0 0; font-size: 12px; color: #93a1b0; }
     #hud a { color: #4da3ff; }
     #hud .err { color: #ff9d9d; }
@@ -26,7 +27,7 @@
 <body>
 <div id="map"></div>
 <div id="hud">
-  <strong>MapLibre GL JS — vector tiles (MVT)</strong>
+  <h1>MapLibre GL JS — vector tiles (MVT)</h1>
   <p id="status" role="status">Loading NYC subway lines from the GeoLens demo…</p>
   <button id="retry" type="button" hidden>Retry missing tiles</button>
   <p>MTA via data.ny.gov · <a href="https://demo.getgeolens.com/datasets/39e1319e-54ad-4431-9efc-f5eef7910fdb">dataset</a> · <a href="../index.html">gallery</a> · <a href="https://github.com/geolens-io/geolens">GeoLens on GitHub</a> · <a href="https://github.com/geolens-io/geolens-examples/blob/main/maplibre/vector-tiles.html">source</a></p>
