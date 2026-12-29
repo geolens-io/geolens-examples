@@ -50,18 +50,15 @@ concrete `http(s)` links become clickable. You can copy tile templates as text. 
 on an instance where your users can create datasets, a title or publisher name
 is untrusted input.
 
-On the demo, `source_health` reads `unknown` for every vector dataset, because
-they were ingested from files rather than attached to a live service that
-GeoLens polls. Datasets with a service behind them populate it, and
-`source_freshness` already varies across the demo catalog: the earthquake feeds
-report `due` against a `continual` update frequency, the hurricane and income
-datasets `fresh` against `annually`.
+Read `source_health` alongside the last check date. A check can report
+`healthy`, `missing` or `inaccessible`. An `unknown` source may never have been
+checked or may have no origin to probe. The separate `source_freshness` field
+tells you whether an update is due.
 
-**Links come from the record, not from string concatenation.** Each record
-advertises its own distributions, including download formats, the OGC
-Features endpoint and the vector tile template, and the collection document
-advertises its own links. The map reads the advertised tile template and takes
-the MVT `source-layer` from the path segment inside it.
+**Advertised links.** The panel lists each clickable URL once. If the same
+download appears in the collection links and the record distributions, the
+panel keeps the collection's label. The map reads the advertised tile template
+and takes the MVT `source-layer` from its path.
 
 The alternative is what most integrations do: hardcode
 `${GEOLENS}/api/tiles/data.<table>/{z}/{x}/{y}.pbf`. That bakes in an internal
@@ -104,33 +101,10 @@ call.
 
 ## What a cross-origin page can read anonymously
 
-This page runs on `localhost` and reads a GeoLens instance on another origin, so
-every call has to clear CORS. The two halves of the API answer differently, and
-the split is deliberate.
-
-Standards routes (the landing page, `/conformance`, everything under
-`/collections`, STAC) answer anonymous `GET` requests from any origin with
-`Access-Control-Allow-Origin: *`. Tile requests do too, which is why MapLibre can
-fetch the advertised template. A catalog that implements OGC API is supposed to
-be reachable by clients it has never heard of.
-
-Native routes (`/datasets/{id}`, `/settings/*`) answer only origins the instance
-lists in `CORS_ALLOWED_ORIGINS`. Cross-origin and unlisted, they come back with no
-CORS header at all and the browser discards the response. A few native routes
-are exceptions: from GeoLens 1.14.1 the catalog search (`/search/datasets`,
-`/search/facets`) answers an anonymous `GET` with the same wildcard as the
-standards routes (geolens#1596), and from 1.16.1 so do dataset exports. From
-1.32.0 so do the anonymous reads of a map (`/maps/{id}` and its `style.json`),
-`/stories`, a dataset's `/rows/` and `/capabilities/`; `/datasets/{id}` itself
-is still allowlist-only.
-
-So a browser page on someone else's origin reaches the catalog through the
-standards half. That costs nothing here, because `/search/datasets` and the OGC
-Records items endpoint are the same search behind two doors, the SDK types
-both, and the Records door works against releases older than 1.14.1 too. From
-Node, or from a page the instance serves itself, the native routes are
-available too. `/datasets/{id}` in particular returns `column_info`, the
-stored column metadata. This example lists the live queryable fields.
+This page uses the Records endpoint for discovery and the collection's
+queryables for field types. Under the [CORS rules](https://docs.getgeolens.com/guides/api/auth/),
+anonymous clients can read these routes and public tiles from any origin,
+while `/datasets/{id}` requires an allowed origin.
 
 ## Authentication
 

@@ -9,7 +9,9 @@
   <style>
     html, body, #map { margin: 0; height: 100%; }
     #map { background: #101418; }
-    #hud { position: absolute; z-index: 2; left: 10px; bottom: 36px; right: 10px; max-width: 44ch; padding: 8px 11px; border-radius: 6px; background: rgba(11, 14, 18, .82); color: #e6edf3; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    #map .maplibregl-ctrl-attrib a { text-decoration: underline; }
+    #hud { position: absolute; z-index: 2; left: 10px; bottom: 36px; right: 10px; max-width: 44ch; padding: 8px 11px; border-radius: 6px; background: rgba(11, 14, 18, .9); color: #e6edf3; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    #hud h1 { display: inline; margin: 0; font-size: inherit; }
     #hud p { margin: 3px 0 0; font-size: 12px; color: #b9c5d2; }
     #hud a { color: #4da3ff; }
     #hud .err { color: #ff9d9d; }
@@ -29,7 +31,7 @@
 <body>
 <div id="map"></div>
 <div id="hud">
-  <strong>Manhattan from a saved map style</strong>
+  <h1>Manhattan from a saved map style</h1>
   <p id="status" role="status">Loading the Manhattan skyline from GeoLens…</p>
   <p>Buildings by era, subway lines and stations</p>
   <p><a href="https://demo.getgeolens.com/maps/146eddc1-30af-4c8e-aa6f-a6569e663823">Original map</a> · <a href="../index.html">Gallery</a> · <a href="https://github.com/geolens-io/geolens">GeoLens on GitHub</a> · <a href="https://github.com/geolens-io/geolens-examples/blob/main/maplibre/saved-style.html">Source</a></p>

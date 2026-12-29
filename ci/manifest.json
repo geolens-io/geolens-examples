@@ -5,7 +5,8 @@
     "requireUrls": [
       "/m/gFbVS2LSnEgE7-irdVYSUnVV-idG6Yj7kWD5s5OiuKI"
     ],
-    "minDataResponses": 10
+    "minDataResponses": 10,
+    "minInkFraction": 0.3
   },
   {
     "path": "embed/story.html",
@@ -23,7 +24,10 @@
     "requireUrls": [
       "/api/tiles/data.nyc_subway_lines_mta/"
     ],
-    "minDataResponses": 3
+    "minDataResponses": 3,
+    "requireColors": [
+      "#4da3ff"
+    ]
   },
   {
     "path": "maplibre/saved-style.html",
@@ -36,15 +40,15 @@
       "/api/tiles/data.nyc_subway_stations_mta/"
     ],
     "minDataResponses": 12,
-    "minDistinctColors": 500,
+    "minDistinctColors": 1000,
     "minInkFraction": 0.35
   },
   {
     "path": "maplibre/features.html",
     "wait": 8000,
     "requireUrls": [
-      "/collections/39e1319e-54ad-4431-9efc-f5eef7910fdb/items",
-      "/collections/4e7cba4c-4caa-4609-b5c4-3c6cd252697c/items"
+      "/api/collections/39e1319e-54ad-4431-9efc-f5eef7910fdb/items",
+      "/api/collections/4e7cba4c-4caa-4609-b5c4-3c6cd252697c/items"
     ],
     "minDataResponses": 2,
     "requireColors": [
@@ -58,7 +62,8 @@
     "requireUrls": [
       "/raster-tiles/d8fd56a9-d12f-4dbb-af8b-81a7289fc600/tiles/"
     ],
-    "minDataResponses": 4
+    "minDataResponses": 4,
+    "minInkFraction": 0.3
   },
   {
     "path": "arcgis-js/features.html",
@@ -100,14 +105,15 @@
     "requireUrls": [
       "/raster-tiles/bf1a8df1-5e8f-4f75-9547-038343f37a97/tiles/"
     ],
-    "minDataResponses": 4
+    "minDataResponses": 4,
+    "minInkFraction": 0.3
   },
   {
     "path": "openlayers/features.html",
     "wait": 8000,
     "requireUrls": [
-      "/collections/39e1319e-54ad-4431-9efc-f5eef7910fdb/items",
-      "/collections/4e7cba4c-4caa-4609-b5c4-3c6cd252697c/items"
+      "/api/collections/39e1319e-54ad-4431-9efc-f5eef7910fdb/items",
+      "/api/collections/4e7cba4c-4caa-4609-b5c4-3c6cd252697c/items"
     ],
     "minDataResponses": 2,
     "requireColors": [
@@ -121,7 +127,8 @@
     "requireUrls": [
       "/raster-tiles/bf1a8df1-5e8f-4f75-9547-038343f37a97/tiles/"
     ],
-    "minDataResponses": 4
+    "minDataResponses": 4,
+    "minInkFraction": 0.3
   },
   {
     "path": "typescript/catalog-map.html",
@@ -129,6 +136,7 @@
     "wait": 18000,
     "requireUrls": [
       "/api/collections/datasets/items",
+      "record_type=vector_dataset",
       "/queryables",
       "/api/tiles/data."
     ],
@@ -138,7 +146,7 @@
     "path": "stac/browse.html",
     "wait": 10000,
     "requireUrls": [
-      "/api/stac/search",
+      "/api/stac/search?bbox=",
       "/raster-tiles/"
     ],
     "minDataResponses": 4,
@@ -158,7 +166,7 @@
     "path": "maplibre/features-viewport.html",
     "wait": 10000,
     "requireUrls": [
-      "/collections/c17f7df9-936e-4268-96d3-9e199fe04f81/items"
+      "/collections/c17f7df9-936e-4268-96d3-9e199fe04f81/items?bbox="
     ],
     "minDataResponses": 3,
     "requireColors": [

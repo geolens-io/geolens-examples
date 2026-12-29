@@ -10,8 +10,11 @@
   <style>
     html, body, #map { margin: 0; height: 100%; }
     #map { background: #101418; }
+    .leaflet-container .leaflet-control-attribution { background: white; color: #333; }
+    .leaflet-control-attribution a { color: #005b88; text-decoration: underline; }
     /* Page shell: what this is, whether it loaded, where the data came from. */
-    #hud { position: absolute; z-index: 1000; left: 10px; bottom: 10px; max-width: 44ch; padding: 8px 11px; border-radius: 6px; background: rgba(11, 14, 18, .82); color: #e6edf3; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    #hud { position: absolute; z-index: 1000; left: 10px; right: 10px; bottom: 40px; max-width: 44ch; padding: 8px 11px; border-radius: 6px; background: rgba(11, 14, 18, .9); color: #e6edf3; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    #hud h1 { display: inline; margin: 0; font-size: inherit; }
     #hud p { margin: 3px 0 0; font-size: 12px; color: #93a1b0; }
     #hud a { color: #4da3ff; }
     #hud .err { color: #ff9d9d; }
@@ -20,7 +23,7 @@
 <body>
 <div id="map"></div>
 <div id="hud">
-  <strong>Leaflet — raster tiles</strong>
+  <h1>Leaflet — raster tiles</h1>
   <p id="status" role="status">Loading the Sentinel-2 true-colour scene of New York harbour from the GeoLens demo…</p>
   <p>Contains modified Copernicus Sentinel data · <a href="https://demo.getgeolens.com/datasets/bf1a8df1-5e8f-4f75-9547-038343f37a97">dataset</a> · <a href="../index.html">gallery</a> · <a href="https://github.com/geolens-io/geolens">GeoLens on GitHub</a> · <a href="https://github.com/geolens-io/geolens-examples/blob/main/leaflet/imagery.html">source</a></p>
 </div>
@@ -61,16 +64,10 @@
 
   const map = L.map("map").setView([40.69, -74.04], 11); // New York harbour; [lat, lng]
 
-  // Leaflet requests each tile by assigning to an <img> element's src, and a
-  // plain <img> is not subject to CORS, so this example rendered even on
-  // GeoLens versions whose /raster-tiles route sent no CORS header. Since
-  // v1.13.0 the route does send one (geolens#1464), which is what MapLibre
-  // and any other WebGL or fetch()-based loader needs.
-  //
-  // Reading pixels back is where it matters here: `crossOrigin: true` below,
-  // or getImageData() on a canvas these tiles were drawn into, both need the
-  // header and both fail against a pre-1.13.0 instance.
+  // Anonymous CORS keeps empty edge tiles from triggering opaque response
+  // errors in Firefox. Cross-origin tiles require GeoLens v1.13.0 or newer.
   const tiles = L.tileLayer(await tileTemplate(), {
+    crossOrigin: "anonymous",
     tileSize: 256,
     maxZoom: 20,
     attribution: "Contains modified Copernicus Sentinel data",

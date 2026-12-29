@@ -98,6 +98,24 @@ class Credentials(unittest.TestCase):
                         fetch(client, "stations")
                     send.assert_called_once()
 
+    def test_next_link_drives_paging(self):
+        fetch = example("python/analyze.py", PRIVATE)["fetch_collection"]
+        feature = {"geometry": {"type": "Point", "coordinates": [0, 0]}, "properties": {}}
+        for query in ["offset=1", "after_gid=57"]:
+            first = {"features": [feature], "links": [{"rel": "next", "href": "?" + query}]}
+            last = {"features": [feature], "numberMatched": 2, "numberReturned": 1}
+            send = Mock(side_effect=[httpx.Response(200, json=p) for p in [first, last]])
+            with self.subTest(query=query), httpx.Client(transport=httpx.MockTransport(send)) as client:
+                self.assertEqual(len(fetch(client, "stations")), 2)
+                self.assertEqual(str(send.call_args.args[0].url), PRIVATE + "/api/collections/stations/items?" + query)
+
+        loop = {"features": [], "links": [{"rel": "next", "href": "?offset=1"}]}
+        send = Mock(return_value=httpx.Response(200, json=loop))
+        with httpx.Client(transport=httpx.MockTransport(send)) as client:
+            with self.assertRaisesRegex(RuntimeError, "pagination loop"):
+                fetch(client, "stations")
+            self.assertEqual(send.call_count, 2)
+
     def test_redirects_drop_key(self):
         for path in ["python/dcat-harvest.py", "duckdb/query.py"]:
             main = example(path, PRIVATE)["main"]
@@ -219,47 +237,126 @@ class Catalog(unittest.TestCase):
 
 
 class Publishing(unittest.TestCase):
-    def test_workflow_reports(self):
-        jobs = yaml.safe_load((ROOT / "cli/github-actions.yml").read_text())["jobs"]
+    def run_step(self, job, report, status=0):
+        workflow = yaml.safe_load((ROOT / "cli/github-actions.yml").read_text())
+        steps = workflow["jobs"][job]["steps"]
+        step = next(s for s in steps if "geolens login" in s.get("run", ""))
         # Run the actual steps with a local stand-in for the remote and CLI.
         stub = """
         git() { printf 'abc\trefs/heads/main\n'; }
         uvx() {
             if [[ " $* " == *" login "* ]]; then cat >/dev/null; return; fi
             printf '%s' "$REPORT"
+            echo private-link >&2
             return "$STATUS"
         }
         """
+        result = subprocess.run(
+            ["bash", "-eo", "pipefail", "-c", stub + step["run"]],
+            capture_output=True,
+            text=True,
+            env=dict(
+                workflow.get("env", {}),
+                PATH=os.environ["PATH"],
+                GITHUB_SHA="abc",
+                GEOLENS_API_KEY="dummy",
+                GEOLENS_INSTANCE=PRIVATE,
+                REPORT=report if isinstance(report, str) else json.dumps(report),
+                STATUS=str(status),
+            ),
+        )
+        self.assertNotIn("private-link", result.stdout + result.stderr)
+        if status:
+            self.assertEqual(result.returncode, status)
+        return result
+
+    def test_workflow_reports(self):
+        job_id = "a5bdc819-c7a1-4836-aa64-aa76d37617ce"
         for job in ["preview", "apply"]:
-            step = next(s for s in jobs[job]["steps"] if "geolens login" in s.get("run", ""))
-            for dry_run, status in [(False, 0), (True, 0), (None, 0), (job == "preview", 6)]:
-                with self.subTest(job=job, dry_run=dry_run, status=status):
-                    report = dict(
-                        ok=True, accepted=True, counts={"create": 1}, maps=[{"embed": "private-link"}]
-                    )
-                    if dry_run is not None:
-                        report["dry_run"] = dry_run
-                    result = subprocess.run(
-                        ["bash", "-eo", "pipefail", "-c", stub + step["run"]],
-                        capture_output=True,
-                        text=True,
-                        env=dict(
-                            PATH=os.environ["PATH"],
-                            GITHUB_SHA="abc",
-                            GEOLENS_API_KEY="dummy",
-                            GEOLENS_INSTANCE=PRIVATE,
-                            REPORT=json.dumps(report),
-                            STATUS=str(status),
-                        ),
-                    )
-                    self.assertNotIn("private-link", result.stdout + result.stderr)
-                    if status:
-                        self.assertEqual(result.returncode, status)
-                    elif dry_run == (job == "preview"):
-                        self.assertEqual(result.returncode, 0, result.stderr)
-                        self.assertEqual(json.loads(result.stdout)["counts"], report["counts"])
-                    else:
-                        self.assertNotEqual(result.returncode, 0)
+            preview = job == "preview"
+            report = dict(
+                ok=True,
+                accepted=True,
+                dry_run=preview,
+                counts={"update": 1, "private-link": 1, "skip": "private-link"},
+                map_counts={"create": 1, "error": {"url": "private-link"}},
+                results=[
+                    {"messages": [{"code": "A057", "message": "private-link"}]},
+                    {
+                        "messages": [{"code": "A057\nprivate-link"}],
+                        "job_id": "private-link",
+                        "final_status": "private-link",
+                        "share_url": "private-link",
+                    },
+                ],
+                maps=[{"embed": "private-link", "messages": [{"code": "A052"}]}],
+                failed_stage="private-link",
+                status="private-link",
+            )
+            entry = report["results"][0]
+            if not preview:
+                entry.update(
+                    job_id=job_id,
+                    final_status="complete",
+                    retention_paused={"column": "private-link", "days": 14},
+                )
+            with self.subTest(job=job, case="success"):
+                result = self.run_step(job, report)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                summary = json.loads(result.stdout)
+                self.assertEqual(summary["counts"], {"update": 1})
+                self.assertEqual(summary["map_counts"], {"create": 1})
+                self.assertCountEqual(summary["codes"], ["A057", "A052"])
+                self.assertEqual(summary["retention_paused"], 0 if preview else 1)
+            with self.subTest(job=job, case="nonzero exit overrides success"):
+                self.run_step(job, report, 6)
+            missing = report.copy()
+            del missing["dry_run"]
+            for case, invalid in {
+                "missing mode": missing,
+                "wrong mode": dict(report, dry_run=not preview),
+                "invalid mode": dict(report, dry_run="private-link"),
+                "unsuccessful": dict(report, ok=False),
+                "rejected": dict(report, accepted=False),
+                "malformed": "private-link",
+                "empty": "",
+                "multiple": json.dumps(report) + json.dumps(report),
+            }.items():
+                with self.subTest(job=job, case=case):
+                    self.assertNotEqual(self.run_step(job, invalid).returncode, 0)
+            with self.subTest(job=job, case="partial"):
+                report.update(ok=False, map_counts={"error": 1}, error="private-link")
+                report["maps"][0]["messages"] = [{"code": "A050"}]
+                summary = json.loads(self.run_step(job, report, 1).stdout)
+                self.assertEqual(summary["map_counts"], {"error": 1})
+                self.assertIn("A050", summary["codes"])
+                self.assertTrue(summary["accepted"])
+            with self.subTest(job=job, case="unreadable"):
+                self.run_step(job, "private-link", 5)
+
+        for status, final in [(5, None), (6, "blocked")]:
+            with self.subTest(status=status):
+                report = dict(
+                    ok=False,
+                    accepted=True,
+                    dry_run=False,
+                    results=[
+                        {
+                            "job_id": job_id,
+                            "final_status": final,
+                            "review_reasons": ["private-link"],
+                        }
+                    ],
+                )
+                if status == 5:
+                    report.update(failed_stage="wait", status="unreadable")
+                summary = json.loads(self.run_step("apply", report, status).stdout)
+                self.assertEqual(summary["jobs"][0]["job_id"], job_id)
+                if status == 5:
+                    self.assertEqual(summary["failed_stage"], "wait")
+                    self.assertEqual(summary["status"], "unreadable")
+                else:
+                    self.assertEqual(summary["jobs"][0]["final_status"], "blocked")
 
 
 if __name__ == "__main__":

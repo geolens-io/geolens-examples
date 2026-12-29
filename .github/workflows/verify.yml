@@ -31,20 +31,31 @@ jobs:
   browser:
     name: Browser examples vs live demo
     runs-on: ubuntu-latest
-    # Chromium on every push, pull request and daily run; all three engines on
-    # the Monday schedule and on manual runs (the release workflow dispatches
-    # one on each pin bump), where a sweep that takes three times as long
-    # costs nobody a review. Actions has no ternary, so both values below use
-    # the `cond && a || b` idiom, which is safe here because neither `a` is
-    # empty. Written once and read by the install and the sweep both, so the
-    # engines installed are the engines swept.
-    timeout-minutes: ${{ (github.event.schedule == '0 6 * * 1' || github.event_name == 'workflow_dispatch') && 40 || 15 }}
-    env:
-      BROWSERS: ${{ (github.event.schedule == '0 6 * * 1' || github.event_name == 'workflow_dispatch') && 'chromium,firefox,webkit' || 'chromium' }}
+    timeout-minutes: ${{ (github.event.schedule == '0 6 * * 1' || github.event_name == 'workflow_dispatch' || github.head_ref == 'chore/pins-auto') && 40 || 15 }}
+    outputs:
+      browsers: ${{ steps.scope.outputs.browsers }}
+      failed_engines: ${{ steps.sweep.outputs.failed_engines }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Select browsers and check release availability
+        id: scope
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          branch="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          browsers=chromium
+          if [[ "$branch" == chore/pins-auto || "$SCHEDULE" == '0 6 * * 1' || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            browsers=chromium,firefox,webkit
+          fi
+          echo "BROWSERS=$browsers" >> "$GITHUB_ENV"
+          echo "browsers=$browsers" >> "$GITHUB_OUTPUT"
+          echo "Requested browsers for $REVISION: $browsers" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$branch" == chore/pins-auto ]]; then
+            bash ci/check-release.sh
+          fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -68,12 +79,8 @@ jobs:
           # wants one argument per engine.
           IFS=, read -ra engines <<<"$BROWSERS"
           if [ "$BROWSERS" = "chromium" ]; then
-            # Push and pull-request runs sweep Chromium only, and ubuntu-latest
-            # already carries its shared libraries (the image ships Google
-            # Chrome). --with-deps would run apt-get for nothing, and on
-            # 2026-08-19 that hung on the runners' Ubuntu mirror for the whole
-            # 15-minute job budget four times in a row. Firefox and WebKit do
-            # need their packages, so the multi-engine sweep keeps --with-deps.
+            # The runner includes Chrome's libraries. Only the other engines
+            # need the extra apt install.
             npx playwright install chromium
           else
             npx playwright install --with-deps "${engines[@]}"
@@ -89,9 +96,8 @@ jobs:
           cat /tmp/http-server.log >&2
           exit 1
       - name: Verify every page renders live data
-        # Under Xvfb so that Firefox, on the scheduled three-engine runs, can
-        # launch headed and get WebGL (see launchOptions in the verifier). For
-        # the Chromium-only runs it is a no-op.
+        id: sweep
+        # Headed Firefox needs a display for WebGL.
         run: xvfb-run -a node ci/verify-examples.mjs
       - name: Re-check the popup XSS fix
         run: node ci/check-popup-safety.mjs
@@ -103,6 +109,10 @@ jobs:
         run: node ci/check-copc-ranges.mjs
       - name: Check saved map tile recovery
         run: node ci/check-saved-style.mjs
+      - name: Check partial tile failures and retries
+        run: node ci/check-tile-status.mjs
+      - name: Check the gallery and keyboard path to a station
+        run: node ci/check-first-map.mjs
       - name: Check catalog states and mobile layouts
         run: node ci/check-catalog-status.mjs
       # Fetches each pinned CDN file and compares it with the page's hash, so
@@ -161,6 +171,8 @@ jobs:
       # from the contract the docs site publishes.
       - name: Check the docs contract
         run: uv run ci/check-contract.py
+      - name: Check release and recovery workflows offline
+        run: uv run ci/check-sweeps.py
       - name: Check credential handling, catalog edge cases and publishing offline
         run: uv run ci/check-examples.py
       - name: Run the OGC analysis
@@ -230,14 +242,11 @@ jobs:
       - name: Spawn geolens-mcp against the demo and search
         run: uv run ci/check-mcp.py
 
-  # A red scheduled run used to be a red dot in the Actions tab and nothing
-  # else, which is how the 2026-09-13 demo reset sat unfixed for eight days
-  # after the next morning's run had already caught it. On scheduled and
-  # reseed runs, a failure opens (or comments on) one tracking issue, and the
-  # next green one closes it. Pushes and pull requests are left alone: their
-  # failure is already in front of whoever pushed.
+  # Scheduled and reseed runs share one issue. Serialize updates so a
+  # narrower run cannot overwrite a pending three-engine failure.
   alarm:
     name: Track a red scheduled run
+    concurrency: scheduled-verification-issue
     needs: [browser, python, mcp, cdn]
     if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') }}
     runs-on: ubuntu-latest
@@ -246,33 +255,63 @@ jobs:
       issues: write
     steps:
       - name: Open, update or close the tracking issue
+        id: incident
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TITLE: Scheduled verification is red
           RESULTS: ${{ toJSON(needs) }}
+          BROWSERS: ${{ needs.browser.outputs.browsers }}
+          FAILED_ENGINES: ${{ needs.browser.outputs.failed_engines }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           failed="$(jq -r 'to_entries | map(select(.value.result != "success")) | map(.key) | join(", ")' <<<"$RESULTS")"
-          # No --search: the search index can lag a just-opened issue and a second
-          # one would follow. Open issues here number in the tens.
-          existing="$(gh issue list --state open --limit 200 \
-            --json number,title --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')"
-          if [ -z "$failed" ]; then
-            if [ -n "$existing" ]; then
-              gh issue close "$existing" --comment "Green again: $RUN"
+          # The search index can lag a newly opened issue.
+          issue="$(gh issue list --state open --limit 200 --json number,title,body \
+            --jq 'map(select(.title == env.TITLE)) | .[0] // {}')"
+          existing="$(jq -r '.number // empty' <<<"$issue")"
+          original="$(jq -r '.body // empty' <<<"$issue")"
+          full=chromium,firefox,webkit
+          # A failed checkout may leave no browser outputs. Require the
+          # full sweep in that case and for issues without a known scope.
+          required="${BROWSERS:-$full}"
+          chromium_only="Required browsers: chromium."
+          if [[ -n "$existing" && "$original" != *"$chromium_only"* ]]; then
+            required="$full"
+          fi
+          # A Monday sweep can start before a reseed and finish after it.
+          # The workflow run number orders starts across both triggers.
+          last_failure=0
+          if [[ "$original" =~ Latest\ failed\ run:\ ([1-9][0-9]*)\. ]]; then
+            last_failure=${BASH_REMATCH[1]}
+          fi
+          if [[ -z "$failed" ]]; then
+            if [[ -n "$existing" && "$BROWSERS" == "$required" ]] && (( GITHUB_RUN_NUMBER > last_failure )); then
+              gh issue close "$existing" --comment "Green again in $BROWSERS: $RUN"
             fi
             exit 0
           fi
+          latest=$((GITHUB_RUN_NUMBER > last_failure ? GITHUB_RUN_NUMBER : last_failure))
           body="$(printf '%s\n' \
             "The ${GITHUB_EVENT_NAME} run of **Verify examples** on \`main\` failed in: ${failed}." \
+            "Failed browser engines: ${FAILED_ENGINES:-none reported}." \
+            "Required browsers: ${required}." \
+            "Latest failed run: ${latest}." \
             "" \
             "Run: ${RUN}" \
             "" \
             "Read the **Preflight the demo fixtures** step first (AGENTS.md, rule 10). When it names a fixture" \
-            "that moved, the demo was reset and the IDs need swapping; when it exits 75, the demo was down and" \
-            "nothing here is broken. The next green scheduled run closes this issue.")"
-          if [ -n "$existing" ]; then
+            "that moved, the demo was reset and the IDs need swapping. Exit 75 means the demo was down.")"
+          if [[ -n "$existing" ]]; then
+            updated=${original/"$chromium_only"/"Required browsers: $required."}
+            if (( last_failure == 0 )); then
+              updated+=$'\n'"Latest failed run: ${latest}."
+            elif (( latest > last_failure )); then
+              updated=${updated/"Latest failed run: $last_failure."/"Latest failed run: $latest."}
+            fi
+            if [[ "$updated" != "$original" ]]; then
+              gh issue edit "$existing" --body "$updated"
+            fi
             gh issue comment "$existing" --body "$body"
           else
             gh issue create --title "$TITLE" --body "$body"
