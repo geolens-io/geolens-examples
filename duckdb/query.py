@@ -254,7 +254,7 @@ def http_cost(con: duckdb.DuckDBPyConnection) -> str:
     builds an export artifact on demand and caches it, and only a cached one
     answers HEAD with a Content-Length. DuckDB cannot address ranges into a
     file whose size it does not know, so against a cold artifact it streams
-    the whole 3.3 MB and the column-pruning below buys nothing. Warm, the same
+    the whole 2.8 MB and the column-pruning below buys nothing. Warm, the same
     query can read two ranges and under 25 KB. Both were observed on the demo, minutes apart.
 
     Returns a description rather than raising, since this is commentary and
@@ -333,7 +333,7 @@ def query(lines: str, stations: str) -> int:
     # ----------------------------------------------------------------------
     # 1. A catalog question, answered without downloading the map
     # ----------------------------------------------------------------------
-    # The lines export is 3.3 MB, and 99.5% of that is the geometry column.
+    # The lines export is 2.8 MB, and over 99% of that is the geometry column.
     # This query never names it, so DuckDB reads the Parquet footer, works out
     # where the `service` column lives, and fetches that range and nothing
     # else when the export is warm and Range is honoured: a HEAD and two
@@ -498,7 +498,7 @@ def query(lines: str, stations: str) -> int:
         print(f"    naming one column   {catalog_cost}")
         print(f"    naming the geometry {geometry_cost}")
         print("    Ranged reads are the interesting case: on a warm export the query")
-        print("    that never names the geometry pulls under 25 KB of 3.3 MB.")
+        print("    that never names the geometry pulls under 25 KB of 2.8 MB.")
         print("    They need a length to range into, and only an export GeoLens")
         print("    has already built answers HEAD with one, so a cold artifact")
         print("    reads whole and the first run of the day can show either.")

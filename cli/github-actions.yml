@@ -88,7 +88,7 @@ jobs:
       # manifest needs no Python project, no lockfile and no virtualenv for it.
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - name: Validate the manifest
-        run: uvx --from geolens-cli==1.37.0 geolens validate geolens.yaml
+        run: uvx --from geolens-cli==1.38.0 geolens validate geolens.yaml
 
   # The plan step. --dry-run reaches the instance, matches every entry by key
   # and reports create/update/skip without changing the catalog, which is the
@@ -126,9 +126,9 @@ jobs:
         shell: bash
         if: ${{ env.GEOLENS_INSTANCE != '' && env.GEOLENS_API_KEY != '' }}
         run: |
-          printf '%s' "$GEOLENS_API_KEY" | uvx --from geolens-cli==1.37.0 geolens login "$GEOLENS_INSTANCE" --api-key - --no-keyring
+          printf '%s' "$GEOLENS_API_KEY" | uvx --from geolens-cli==1.38.0 geolens login "$GEOLENS_INSTANCE" --api-key - --no-keyring
           status=0
-          report=$(uvx --from geolens-cli==1.37.0 geolens --json apply --dry-run geolens.yaml 2>/dev/null) || status=$?
+          report=$(uvx --from geolens-cli==1.38.0 geolens --json apply --dry-run geolens.yaml 2>/dev/null) || status=$?
           if ! jq -es --argjson status "$status" --argjson preview true "$REPORT_FILTER" <<<"$report" 2>/dev/null; then
             echo "Missing or invalid report. Check the manifest dry_run setting and Jobs before retrying." >&2
             if [ "$status" -eq 0 ]; then exit 1; fi
@@ -156,7 +156,7 @@ jobs:
         run: echo "A fork's or Dependabot's pull request gets no preview credential, so no dry run happened; only offline validation ran."
 
   # Unchanged entries in the supplied version 1 manifest skip. For version 2
-  # on the upcoming GeoLens 1.38, review A057 before merging. Even an unchanged
+  # on GeoLens 1.38.0 or newer, review A057 before merging. Even an unchanged
   # entry can restore access. See https://docs.getgeolens.com/guides/cli/
   # `environment: catalog` is what keeps GEOLENS_API_KEY out of every other run:
   # create the environment in the repo settings, put the key there rather
@@ -193,9 +193,9 @@ jobs:
           fi
           # --wait follows the run to its end; a replacement held for review
           # exits 6 instead of leaving the old data live under a green run.
-          printf '%s' "$GEOLENS_API_KEY" | uvx --from geolens-cli==1.37.0 geolens login "$GEOLENS_INSTANCE" --api-key - --no-keyring
+          printf '%s' "$GEOLENS_API_KEY" | uvx --from geolens-cli==1.38.0 geolens login "$GEOLENS_INSTANCE" --api-key - --no-keyring
           status=0
-          report=$(uvx --from geolens-cli==1.37.0 geolens --json apply --wait geolens.yaml 2>/dev/null) || status=$?
+          report=$(uvx --from geolens-cli==1.38.0 geolens --json apply --wait geolens.yaml 2>/dev/null) || status=$?
           if ! jq -es --argjson status "$status" --argjson preview false "$REPORT_FILTER" <<<"$report" 2>/dev/null; then
             echo "Missing or invalid report. Check the manifest dry_run setting and Jobs before retrying." >&2
             if [ "$status" -eq 0 ]; then exit 1; fi

@@ -75,7 +75,7 @@ or it reaches 5,000 points. If a vector, elevation or cluster tile fails, choose
 | Tool | Task and source | Run it |
 | --- | --- | --- |
 | MapLibre | [Search by phrase and filter by map extent](search/catalog.html) | [Live](https://geolens-io.github.io/geolens-examples/search/catalog.html) |
-| `@geolens/sdk` 1.37.0 | [Inspect fields and download links for a vector dataset](typescript/catalog-map.html) | [Live](https://geolens-io.github.io/geolens-examples/typescript/catalog-map.html) |
+| `@geolens/sdk` 1.38.0 | [Inspect fields and download links for a vector dataset](typescript/catalog-map.html) | [Live](https://geolens-io.github.io/geolens-examples/typescript/catalog-map.html) |
 | MapLibre | [Pick a STAC image by footprint and time](stac/browse.html) | [Live](https://geolens-io.github.io/geolens-examples/stac/browse.html) |
 | HTML | [Embed a responsive map with its legend](embed/iframe.html) | [Live](https://geolens-io.github.io/geolens-examples/embed/iframe.html) |
 | HTML | [Embed a published story](embed/story.html) | [Live](https://geolens-io.github.io/geolens-examples/embed/story.html) |
@@ -87,7 +87,7 @@ or it reaches 5,000 points. If a vector, elevation or cluster tile fails, choose
 | Tool | Task and source | Run it |
 | --- | --- | --- |
 | GeoPandas | [Measure routes and plot a spatial join](python/analyze.py) | `uv run python/analyze.py` |
-| `geolens` 1.37.0 | [Search, filter with CQL2 and export to GeoPandas](python/sdk-catalog.py) | `uv run python/sdk-catalog.py` |
+| `geolens` 1.38.0 | [Search, filter with CQL2 and export to GeoPandas](python/sdk-catalog.py) | `uv run python/sdk-catalog.py` |
 | Python | [Compare DCAT 3, GeoDCAT-AP and DCAT-US 3.0 feeds](python/dcat-harvest.py) | `uv run python/dcat-harvest.py` |
 | Python SDK | [List stories and recompute whole-layer dashboard counts](python/stories-dashboards.py) | `uv run python/stories-dashboards.py` |
 | pystac-client and Rasterio | [Sample Sentinel-2 pixels over New York Harbor](python/stac-pixels.py) | `uv run python/stac-pixels.py` |
@@ -109,16 +109,16 @@ The CLI example validates locally. Previewing or applying the manifest requires 
 | Tool | Task and source | Run it |
 | --- | --- | --- |
 | QGIS | [Open the project or add this OGC API connection](qgis/) | `https://demo.getgeolens.com/api/` |
-| MCP | [Connect Claude Code or choose another client](mcp/) | `claude mcp add geolens -e GEOLENS_INSTANCE=https://demo.getgeolens.com -e GEOLENS_API_KEY= -e GEOLENS_TOKEN= -- uvx geolens-mcp@1.37.0` |
-| `geolens-cli` 1.37.0 | [Validate a catalog manifest offline](cli/) | `uvx --from geolens-cli==1.37.0 geolens validate cli/geolens.yaml` |
+| MCP | [Connect Claude Code or choose another client](mcp/) | `claude mcp add geolens -e GEOLENS_INSTANCE=https://demo.getgeolens.com -e GEOLENS_API_KEY= -e GEOLENS_TOKEN= -- uvx geolens-mcp@1.38.0` |
+| `geolens-cli` 1.38.0 | [Validate a catalog manifest offline](cli/) | `uvx --from geolens-cli==1.38.0 geolens validate cli/geolens.yaml` |
 
 ## OGC API Features or vector tiles
 
 Use [features](maplibre/features.html) when you need individual attributes. For larger collections,
 [load the current view](maplibre/features-viewport.html) and follow `rel="next"` until it disappears.
-On GeoLens 1.37, a large filtered [OGC API Features](https://docs.getgeolens.com/guides/api/ogc/#ogc-api---features)
-query can return an estimated `numberMatched`. The unreleased 1.38 server counts matches
-exactly on that route. Native REST feature counts can still be estimates.
+From GeoLens 1.38.0, [OGC API Features](https://docs.getgeolens.com/guides/api/ogc/#ogc-api---features)
+counts matches exactly. On 1.37, a large filtered query can return an estimated
+`numberMatched`. Native REST feature counts can still be estimates.
 For smooth panning across a large dataset, start with [vector tiles](maplibre/vector-tiles.html).
 
 ## Using your own GeoLens instance

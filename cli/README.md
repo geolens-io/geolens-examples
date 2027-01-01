@@ -43,7 +43,7 @@ nothing to install and no virtualenv to keep.
 ### `validate`: offline, no instance, no credential
 
 ```bash
-uvx --from geolens-cli==1.37.0 geolens validate cli/geolens.yaml
+uvx --from geolens-cli==1.38.0 geolens validate cli/geolens.yaml
 # Manifest valid: cli/geolens.yaml
 ```
 
@@ -64,7 +64,7 @@ If you switch to [version 2 (preview)](https://docs.getgeolens.com/guides/cli/),
 (GeoLens v1.35.0 or newer). Check the destination before sending sensitive data.
 
 ```bash
-uvx --from geolens-cli==1.37.0 geolens --json apply --dry-run cli/geolens.yaml
+uvx --from geolens-cli==1.38.0 geolens --json apply --dry-run cli/geolens.yaml
 ```
 
 The instance matches each entry to an existing dataset by `key`, fingerprints the rest, and answers
@@ -82,7 +82,7 @@ the apply can disagree.
 ### Apply the supplied version 1 manifest
 
 ```bash
-uvx --from geolens-cli==1.37.0 geolens --json apply cli/geolens.yaml
+uvx --from geolens-cli==1.38.0 geolens --json apply cli/geolens.yaml
 ```
 
 For this version 1 manifest, `apply` skips an unchanged entry even if the source URL
@@ -107,7 +107,7 @@ exits 6.
 ### Before upgrading a version 2 workflow
 
 Pause scheduled version 2 publishes before [upgrading](https://docs.getgeolens.com/guides/quickstart/upgrade/)
-to GeoLens 1.38 (unreleased). An unchanged entry can restore access that someone removed
+to GeoLens 1.38.0. An unchanged entry can restore access that someone removed
 in GeoLens, depending on the publishing account's permissions and intervening data edits.
 Preview each manifest on the upgraded instance with the permissions the schedule uses.
 Review every `update` for data replacement and sharing changes, especially `A057`
@@ -132,7 +132,7 @@ There is no `GEOLENS_API_KEY`. If an API key is what you have, the CLI takes one
 storage:
 
 ```bash
-echo "$GEOLENS_API_KEY" | uvx --from geolens-cli==1.37.0 geolens login \
+echo "$GEOLENS_API_KEY" | uvx --from geolens-cli==1.38.0 geolens login \
   https://geolens.example.com --api-key - --no-keyring
 ```
 

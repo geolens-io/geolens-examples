@@ -732,7 +732,7 @@ async function checkOneExport(name, fx, ex, notes, problems) {
       if (response.status !== 206 && response.status !== 200) return seen;
 
       // Four bytes off the stream, then hang up. On a 206 that is the whole
-      // body; on a 200 it stops a 3.3 MB download that nothing here needs.
+      // body; on a 200 it stops a 2.8 MB download that nothing here needs.
       // Anything thrown in here counts as a transient and is retried.
       const reader = response.body.getReader();
       const head = new Uint8Array(magic.length);

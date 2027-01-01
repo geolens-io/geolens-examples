@@ -93,9 +93,9 @@ adapter. Collection ids are dataset UUIDs; list them at `GET /api/collections`.
 **Follow the next link until it disappears.** Both demo collections fit in
 one request at `limit=2000`. For larger collections the script follows the
 [OGC API Features](https://docs.getgeolens.com/guides/api/ogc/#ogc-api---features)
-`rel="next"` URL as returned. On 1.37 a sorted request pages by offset.
-The unreleased 1.38 server uses `after_gid` only for unsorted results with
-unique IDs and offsets otherwise. The script remembers each URL and raises
+`rel="next"` URL as returned. From GeoLens 1.38.0 the server uses `after_gid`
+only for unsorted results with unique IDs and offsets otherwise. On 1.37 a
+sorted request pages by offset. The script remembers each URL and raises
 if it sees the same page twice. With a stub server linking back to the same
 page, the unguarded version made 9,436 requests in four seconds. The
 guarded one stops after one.
@@ -106,8 +106,9 @@ checks first and names the URL and the keys it did get.
 
 **Transient failures are retried, wrong requests are not.** The demo is one shared
 machine on the public internet, and it occasionally answers 502 or times out with
-nothing wrong at either end. Those get three attempts with a widening gap. A 4xx
-gets none: retrying a bad request only asks the same wrong question again.
+nothing wrong at either end. Those, and a 429 rate limit, get three attempts with
+a widening gap. Any other 4xx gets none: retrying a bad request only asks the
+same wrong question again.
 
 **Pagination stays on your instance.** With a key set for your instance, the
 script rejects cross-origin next links and redirects.
@@ -192,8 +193,8 @@ OGC items route evaluates the same text as CQL2 (`filter=`, with `filter-lang`
 defaulting to `cql2-text`), so the script counts the slice there first with
 `limit=1`. It checks exact counts against the export. On 1.37 the server
 can mark an estimate with `X-GeoLens-Number-Matched: estimated`, which the
-script labels and skips in that check. The unreleased 1.38 server returns
-an exact `numberMatched` on the items route.
+script labels and skips in that check. From 1.38.0 the items route returns
+an exact `numberMatched`.
 
 `format_` also takes `gpkg`, `parquet`, `shp`, `csv`, `fgb` and `pmtiles`, and
 `kml` and `kmz` on a server at v1.33.0 or newer; the
@@ -400,9 +401,9 @@ GDAL_HTTP_HEADERS="X-Api-Key: ${GEOLENS_API_KEY:?Set a read-only key}" \
 ## Pinned versions
 
 `analyze.py` pins `geopandas==1.1.4`, `httpx==0.28.1`, `matplotlib==3.11.1`,
-the current releases on 2026-08-28; `sdk-catalog.py` pins `geolens==1.37.0`,
+the current releases on 2026-08-28; `sdk-catalog.py` pins `geolens==1.38.0`,
 the current release, and `geopandas==1.1.4`. `sdk-catalog.py` was re-run
-against the live demo (serving 1.37.0) on 2026-12-12.
+against the live demo (serving 1.38.0) on 2027-01-01.
 `requires-python = ">=3.11"` comes from matplotlib 3.11, the strictest
 floor for those two scripts. `stac-pixels.py` pins `pystac-client==0.9.1` and
 `rasterio==1.5.2`, which requires Python 3.12 or newer.
