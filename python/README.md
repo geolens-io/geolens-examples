@@ -106,8 +106,9 @@ checks first and names the URL and the keys it did get.
 
 **Transient failures are retried, wrong requests are not.** The demo is one shared
 machine on the public internet, and it occasionally answers 502 or times out with
-nothing wrong at either end. Those get three attempts with a widening gap. A 4xx
-gets none: retrying a bad request only asks the same wrong question again.
+nothing wrong at either end. Those, and a 429 rate limit, get three attempts with
+a widening gap. Any other 4xx gets none: retrying a bad request only asks the
+same wrong question again.
 
 **Pagination stays on your instance.** With a key set for your instance, the
 script rejects cross-origin next links and redirects.

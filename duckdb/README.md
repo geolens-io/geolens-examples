@@ -102,7 +102,10 @@ Spelling the demo out in full still gets the full checks.
 **An export is a URL, not a job.** `GET /api/datasets/{id}/export?format=parquet`
 answers 200 with the bytes. There is no job to submit and no status to poll, so
 the whole client is a string inside `read_parquet()`. Public datasets need no
-credential. Parquet is offered in EPSG:4326 only: ask for it with any other
+credential. From GeoLens 1.38.0, an export that isn't cached yet answers 429
+with `Retry-After` while all export slots are busy. On a public read DuckDB 2.0
+retries before it gives up; the authenticated download stops at the first 429.
+Either way, run the script again later. Parquet is offered in EPSG:4326 only: ask for it with any other
 `target_crs` and GeoLens answers 400 rather than writing a file whose
 GeoParquet metadata would disagree with its contents.
 
