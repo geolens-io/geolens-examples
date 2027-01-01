@@ -39,6 +39,15 @@ try {
     assert.ok(await page.getByRole("link", { name, exact: true }).isVisible());
   }
 
+  const stations = await page.getByRole("link", { name: "stations", exact: true }).getAttribute("href");
+  const stationId = stations.split("/").pop();
+  await page.route(`**/api/collections/${stationId}/items?*`, route => route.abort(), { times: 1 });
+  await page.reload();
+  await status.waitFor();
+  assert.match(await status.innerText(), /Could not load features/);
+  assert.ok(await picker.isDisabled());
+  assert.equal(await picker.innerText(), "Stations unavailable");
+
   await page.reload();
   await page.locator("#station-picker:enabled").waitFor();
   await page.locator("#status").waitFor({ state: "hidden" });
