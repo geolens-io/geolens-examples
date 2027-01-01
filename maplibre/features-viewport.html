@@ -250,7 +250,7 @@
     const features = [];
     let pages = 0;
     let matched = null; // summed per walk when the server states it; null when it never did
-    // The upcoming 1.38 release returns exact counts on this route. Older servers can mark estimates.
+    // From GeoLens 1.38.0 this route returns exact counts. Older servers can mark estimates.
     // https://docs.getgeolens.com/guides/api/ogc/#ogc-api---features
     let estimated = false;
     let capped = false;

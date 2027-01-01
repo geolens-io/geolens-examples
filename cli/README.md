@@ -107,7 +107,7 @@ exits 6.
 ### Before upgrading a version 2 workflow
 
 Pause scheduled version 2 publishes before [upgrading](https://docs.getgeolens.com/guides/quickstart/upgrade/)
-to GeoLens 1.38 (unreleased). An unchanged entry can restore access that someone removed
+to GeoLens 1.38.0. An unchanged entry can restore access that someone removed
 in GeoLens, depending on the publishing account's permissions and intervening data edits.
 Preview each manifest on the upgraded instance with the permissions the schedule uses.
 Review every `update` for data replacement and sharing changes, especially `A057`

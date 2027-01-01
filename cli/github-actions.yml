@@ -156,7 +156,7 @@ jobs:
         run: echo "A fork's or Dependabot's pull request gets no preview credential, so no dry run happened; only offline validation ran."
 
   # Unchanged entries in the supplied version 1 manifest skip. For version 2
-  # on the upcoming GeoLens 1.38, review A057 before merging. Even an unchanged
+  # on GeoLens 1.38.0 or newer, review A057 before merging. Even an unchanged
   # entry can restore access. See https://docs.getgeolens.com/guides/cli/
   # `environment: catalog` is what keeps GEOLENS_API_KEY out of every other run:
   # create the environment in the repo settings, put the key there rather

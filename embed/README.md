@@ -110,7 +110,7 @@ The new link never expires unless you set an expiry. Before 1.35.0, you had to
 revoke the expired link and set a new expiry on the POST. Otherwise the
 replacement inherited the past deadline.
 
-In the unreleased 1.38 builder, [**Regenerate link**](https://docs.getgeolens.com/guides/user/map-builder/#sharing--embedding)
+From GeoLens 1.38.0, the builder's [**Regenerate link**](https://docs.getgeolens.com/guides/user/map-builder/#sharing--embedding)
 replaces the share link and any active embed token together. After it succeeds,
 update both URLs on your host page and test them signed out.
 
@@ -137,7 +137,7 @@ time, so a layer added afterwards is not covered by a token minted before it.
 Tokens default to a 30-day expiry and one active token per map. Custom expiries
 and `allowed_origins` domain-locking are Enterprise features.
 
-In 1.38 (unreleased), [regenerating only the embed token](https://docs.getgeolens.com/guides/user/map-builder/#sharing--embedding)
+From GeoLens 1.38.0, [regenerating only the embed token](https://docs.getgeolens.com/guides/user/map-builder/#sharing--embedding)
 leaves the share link intact. Replace the iframe URL on your host page and
 test it signed out.
 

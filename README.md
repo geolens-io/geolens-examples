@@ -116,9 +116,9 @@ The CLI example validates locally. Previewing or applying the manifest requires 
 
 Use [features](maplibre/features.html) when you need individual attributes. For larger collections,
 [load the current view](maplibre/features-viewport.html) and follow `rel="next"` until it disappears.
-On GeoLens 1.37, a large filtered [OGC API Features](https://docs.getgeolens.com/guides/api/ogc/#ogc-api---features)
-query can return an estimated `numberMatched`. The unreleased 1.38 server counts matches
-exactly on that route. Native REST feature counts can still be estimates.
+From GeoLens 1.38.0, [OGC API Features](https://docs.getgeolens.com/guides/api/ogc/#ogc-api---features)
+counts matches exactly. On 1.37, a large filtered query can return an estimated
+`numberMatched`. Native REST feature counts can still be estimates.
 For smooth panning across a large dataset, start with [vector tiles](maplibre/vector-tiles.html).
 
 ## Using your own GeoLens instance

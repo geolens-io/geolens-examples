@@ -48,10 +48,10 @@ Reading https://demo.getgeolens.com ...
   joined within              150 m  measured in EPSG:32618
 
   over the wire, as DuckDB logged it
-    naming one column   23.8 KB, 2/2 reads ranged
-    naming the geometry 3,220.0 KB + 1 chunked, 2/3 reads ranged
+    naming one column   22.4 KB, 2/2 reads ranged
+    naming the geometry 2,740.0 KB + 1 chunked, 2/3 reads ranged
     Ranged reads are the interesting case: the query that never
-    names the geometry pulls under 25 KB out of a 3.3 MB export.
+    names the geometry pulls under 25 KB out of a 2.8 MB export.
     They need a length to range into, and only an export GeoLens
     has already built answers HEAD with one, so a cold artifact
     reads whole and the first run of the day can show either.
@@ -122,8 +122,13 @@ DESCRIBE SELECT * FROM read_parquet('.../export?format=parquet');
 │ service      │ VARCHAR               │
 │ service_name │ VARCHAR               │
 │ geometry     │ GEOMETRY('OGC:CRS84') │
+│ bbox         │ STRUCT(…)             │
 └──────────────┴───────────────────────┘
 ```
+
+From GeoLens 1.38.0 the file also carries a GeoParquet 1.1 bbox covering, the
+`bbox` column above. A dataset with its own `bbox` column gets another name, so
+read it from the `geo` metadata.
 
 The setting behind it is `enable_geoparquet_conversion`, on by default whenever
 `spatial` is loaded. Reach for `ST_GeomFromWKB` only against a Parquet file
@@ -131,7 +136,7 @@ carrying no GeoParquet metadata, where the geometry really is an
 undifferentiated blob.
 
 **Columnar means a query can be cheaper than the file.** The subway lines export
-is 3.3 MB and 99.5% of that is geometry. A query naming only `service` reads the
+is 2.8 MB and over 99% of that is geometry. A query naming only `service` reads the
 Parquet footer, works out where that column lives, and fetches that range: two
 ranged reads, under 25 KB. You can ask what is in a dataset for the price of its
 metadata. Range reads need a length to range into, though, and only an export

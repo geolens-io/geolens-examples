@@ -265,16 +265,14 @@ For `query`, a 401 means credentials are missing or invalid. A 403 means the
 credential lacks access. Check the key scope and the user's `use_ai_chat`
 permission in [Using query](https://docs.getgeolens.com/guides/sdk/mcp/#using-query).
 
-On 1.37, `get_features` can return an estimated `numberMatched` for a large
-bounding box without passing on the HTTP estimate marker. Use `aggregate`
+GeoLens 1.38.0 returns an exact `numberMatched` to `get_features`. A 1.37 server
+can estimate it for a large bounding box. The 1.38.0
+[MCP server](https://docs.getgeolens.com/guides/sdk/mcp/) reports such a marked
+estimate as `numberMatchedEstimate`; older MCP releases do not mark it. Use `aggregate`
 with `"op": "count"` and the same bounds to request an exact count. A partial
 bounding box covering more than 500,000 rows can return `422 too_wide`.
 Narrow the bounds or omit them to count the whole dataset. See
 [aggregate limits](https://docs.getgeolens.com/guides/sdk/mcp/#using-aggregate).
-
-The unreleased 1.38 [MCP server](https://docs.getgeolens.com/guides/sdk/mcp/)
-reports an older GeoLens server's marked estimate as `numberMatchedEstimate`.
-The 1.38 GeoLens items route returns an exact `numberMatched`.
 
 The version pin will go stale, and that is the trade. Without it, `uvx geolens-mcp` resolves the
 latest release on every run, so the server can change under a session you have not touched. With
