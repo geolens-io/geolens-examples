@@ -59,7 +59,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      # First, and before the browser install: when the demo catalog is reset,
+      - name: Verify the browser example catalog
+        run: |
+          node --test ci/export-catalog.test.mjs
+          node ci/export-catalog.mjs --check
+      # Before the browser install: when the demo catalog is reset,
       # every dependent example fails in the sweep below with no sign that the
       # cause was the reset. This names the fixture that moved, and tells a
       # demo that is down apart from an example that is broken.

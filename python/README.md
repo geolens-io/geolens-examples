@@ -190,9 +190,12 @@ and 32,186 rows. Pulling a whole dataset down to throw most of it away is the
 usual way this goes wrong, and one argument avoids it. From GeoLens 1.16.0 the
 OGC items route evaluates the same text as CQL2 (`filter=`, with `filter-lang`
 defaulting to `cql2-text`), so the script counts the slice there first with
-`limit=1`. It checks exact counts against the export and labels
-[estimated counts](https://docs.getgeolens.com/guides/api/ogc/#ogc-api---features)
-when the response carries `X-GeoLens-Number-Matched: estimated`. `format_` also takes `gpkg`, `parquet`, `shp`, `csv`, `fgb` and `pmtiles`, and
+`limit=1`. It checks exact counts against the export. On 1.37 the server
+can mark an estimate with `X-GeoLens-Number-Matched: estimated`, which the
+script labels and skips in that check. The unreleased 1.38 server returns
+an exact `numberMatched` on the items route.
+
+`format_` also takes `gpkg`, `parquet`, `shp`, `csv`, `fgb` and `pmtiles`, and
 `kml` and `kmz` on a server at v1.33.0 or newer; the
 [export formats table](https://docs.getgeolens.com/guides/user/exports/#export-formats)
 is the full list.

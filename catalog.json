@@ -1,0 +1,102 @@
+[
+  {
+    "title": "Vector tiles in MapLibre",
+    "path": "maplibre/vector-tiles.html",
+    "thumb": "assets/maplibre-vector-tiles.jpg"
+  },
+  {
+    "title": "Manhattan from a saved map style",
+    "path": "maplibre/saved-style.html",
+    "thumb": "assets/maplibre-saved-style.jpg"
+  },
+  {
+    "title": "PMTiles: tiles from one static file",
+    "path": "maplibre/pmtiles.html",
+    "thumb": "assets/maplibre-pmtiles.jpg"
+  },
+  {
+    "title": "PMTiles from a live export URL",
+    "path": "maplibre/pmtiles-live.html",
+    "thumb": "assets/maplibre-pmtiles-live.jpg"
+  },
+  {
+    "title": "Autzen Stadium in classified LiDAR",
+    "path": "copc/autzen.html",
+    "thumb": "assets/copc-autzen.jpg"
+  },
+  {
+    "title": "3D Tiles buildings in Cesium",
+    "path": "tiles3d/amsterdam.html",
+    "thumb": "assets/tiles3d-amsterdam.jpg"
+  },
+  {
+    "title": "GeoJSON features in MapLibre",
+    "path": "maplibre/features.html",
+    "thumb": "assets/maplibre-features.jpg"
+  },
+  {
+    "title": "Features by viewport in MapLibre",
+    "path": "maplibre/features-viewport.html",
+    "thumb": "assets/maplibre-features-viewport.jpg"
+  },
+  {
+    "title": "Raster tiles in MapLibre",
+    "path": "maplibre/imagery.html",
+    "thumb": "assets/maplibre-imagery.jpg"
+  },
+  {
+    "title": "GeoJSON features in Leaflet",
+    "path": "leaflet/features.html",
+    "thumb": "assets/leaflet-features.jpg"
+  },
+  {
+    "title": "Raster tiles in Leaflet",
+    "path": "leaflet/imagery.html",
+    "thumb": "assets/leaflet-imagery.jpg"
+  },
+  {
+    "title": "OGC API Features in OpenLayers",
+    "path": "openlayers/features.html",
+    "thumb": "assets/openlayers-features.jpg"
+  },
+  {
+    "title": "Raster tiles in OpenLayers",
+    "path": "openlayers/imagery.html",
+    "thumb": "assets/openlayers-imagery.jpg"
+  },
+  {
+    "title": "OGCFeatureLayer against GeoLens",
+    "path": "arcgis-js/features.html",
+    "thumb": "assets/arcgis-js-features.jpg"
+  },
+  {
+    "title": "WebTileLayer against GeoLens",
+    "path": "arcgis-js/imagery.html",
+    "thumb": "assets/arcgis-js-imagery.jpg"
+  },
+  {
+    "title": "Semantic search over the catalog",
+    "path": "search/catalog.html",
+    "thumb": "assets/search-catalog.jpg"
+  },
+  {
+    "title": "STAC search in MapLibre",
+    "path": "stac/browse.html",
+    "thumb": "assets/stac-browse.jpg"
+  },
+  {
+    "title": "Catalog to map with the SDK",
+    "path": "typescript/catalog-map.html",
+    "thumb": "assets/typescript-catalog-map.jpg"
+  },
+  {
+    "title": "A saved map, embedded",
+    "path": "embed/iframe.html",
+    "thumb": "assets/embed-iframe.jpg"
+  },
+  {
+    "title": "A published story, embedded",
+    "path": "embed/story.html",
+    "thumb": "assets/embed-story.jpg"
+  }
+]

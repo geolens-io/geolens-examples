@@ -4,12 +4,17 @@
 # ///
 """Run the release and alarm steps offline with fake registries and GitHub."""
 
+import io
 import json
 import os
+import runpy
 import subprocess
+import sys
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import yaml
 
@@ -26,6 +31,7 @@ def workflow_step(workflow, job, step_id):
 SCOPE = workflow_step("verify", "browser", "scope")
 ALARM = workflow_step("verify", "alarm", "incident")
 PROBE = workflow_step("release-dispatch", "pins", "probe")
+BUMP = workflow_step("release-dispatch", "pins", "bump")
 DISPATCH = workflow_step("release-dispatch", "pins", "dispatch")
 
 
@@ -82,6 +88,34 @@ esac
         )
         self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
         return (self.work / "commands").read_text() if (self.work / "commands").exists() else ""
+
+    def test_unreleased_notes_block_verification_after_dispatch_bumps_pins(self):
+        # Copy the checker so the bump can only write to the temporary repo.
+        (self.work / "ci").unlink()
+        (self.work / "ci").mkdir()
+        script = self.work / "ci/check-pins.py"
+        script.write_text((ROOT / "ci/check-pins.py").read_text())
+        readme = self.work / "cli/README.md"
+        readme.write_text("The unreleased 2.10 server\nIn 2.9 (unreleased)\nThe unreleased 2.10.1 client\n")
+
+        def verify(expected):
+            output = io.StringIO()
+            with patch.object(sys, "argv", [str(script)]), patch("urllib.request.urlopen", side_effect=OSError):
+                with redirect_stdout(output), self.assertRaises(SystemExit) as result:
+                    runpy.run_path(str(script), run_name="__main__")
+            self.assertEqual(result.exception.code, expected, output.getvalue())
+            return output.getvalue()
+
+        verify(0)
+        (self.work / "python3").symlink_to(sys.executable)
+        self.step(BUMP, RELEASE_VERSION="2.10.0")
+        self.assertIn("released=2.10.0", (self.work / "output").read_text())
+        report = verify(1)
+        self.assertIn("cli/README.md:1", report)
+        self.assertIn("cli/README.md:2", report)
+        self.assertNotIn("cli/README.md:3", report)
+        readme.write_text("The unreleased 2.10.1 client\n")
+        verify(0)
 
     def test_late_registry_then_dispatch(self):
         # An open bump branch can predate the helper in the current workflow.

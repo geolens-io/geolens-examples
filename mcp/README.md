@@ -27,7 +27,7 @@ The server is on PyPI, so `uvx` fetches and runs it on demand; there is nothing 
 Python 3.11 or newer. Every example below points at the public demo instance, which serves its
 catalog anonymously, so you can paste any of them as-is and have working tools in about a minute.
 
-Every example also pins `geolens-mcp@1.37.0`, the current release and the version the demo reports.
+Every example pins `geolens-mcp@1.37.0`.
 The package ships with each GeoLens release, so the version to run is the one matching your
 instance. See [Things that will bite you](#things-that-will-bite-you) for how to move off the pin.
 
@@ -53,7 +53,7 @@ See [API keys](https://docs.getgeolens.com/guides/api/auth/#api-keys).
 
 | Variable | Required | What it does |
 |---|---|---|
-| `GEOLENS_INSTANCE` | yes | Instance URL. A missing `/api` suffix is appended for you, so `https://demo.getgeolens.com` and `https://demo.getgeolens.com/api` both work. |
+| `GEOLENS_INSTANCE` | yes | The client accepts HTTP or HTTPS URLs with a host and an optional valid port. Always use HTTPS when sending credentials to a remote instance. Keep credentials out of the URL. The client adds `/api` if missing, so `https://demo.getgeolens.com` and `https://demo.getgeolens.com/api` both work. |
 | `GEOLENS_API_KEY` | no | Sent as the `X-Api-Key` header. Omit it for public-only access. |
 | `GEOLENS_TOKEN` | no | JWT bearer token, used only when `GEOLENS_API_KEY` is unset. |
 
@@ -166,13 +166,14 @@ matched a 3D Tiles dataset, which has no geometry type or feature count:
     "geometry_type": "MULTIPOINT", "feature_count": 496, … } }
 ```
 
-The trust fields (`source_health`, `source_health_detail`, `last_checked_at`, `last_refreshed_at`)
-ride along on every record. Search does not probe sources, so `source_health` reads `unknown` here
-and `last_checked_at` is null; `get_dataset_schema` is where the trust metadata is filled in.
+`search_datasets` returns the source status recorded in the catalog without running a fresh check.
+In this search, `source_health` was `unknown` and `last_checked_at` was null. Other results can
+include a previous check's status and timestamp. Use `get_dataset_schema` for more detail, including
+`source_health_detail` and `last_refreshed_at` when available.
 
-`get_dataset_schema` on the subway dataset. Note `srid` and `table_name`, and that `column_info`
-carries optional slots (`semantic_role`, `domain_type`, `sample_values`, `stats`, `source_name`) that
-are null unless the instance has profiled the dataset:
+For NYC Subway Lines, `get_dataset_schema` returned `srid` 4326 and the `table_name`
+`nyc_subway_lines_mta`. In this sample, both `column_info` entries have null values for the optional
+fields `semantic_role`, `domain_type`, `sample_values`, `stats` and `source_name`.
 
 ```json
 { "title": "NYC Subway Lines (MTA)", "geometry_type": "MULTILINESTRING",
@@ -264,9 +265,16 @@ For `query`, a 401 means credentials are missing or invalid. A 403 means the
 credential lacks access. Check the key scope and the user's `use_ai_chat`
 permission in [Using query](https://docs.getgeolens.com/guides/sdk/mcp/#using-query).
 
-For large filtered requests, `get_features` can return an estimated `numberMatched`
-without the HTTP estimate marker ([GeoLens #4557](https://github.com/geolens-io/geolens/issues/4557)).
-Use `aggregate` with the same filter and bounds for an exact count.
+On 1.37, `get_features` can return an estimated `numberMatched` for a large
+bounding box without passing on the HTTP estimate marker. Use `aggregate`
+with `"op": "count"` and the same bounds to request an exact count. A partial
+bounding box covering more than 500,000 rows can return `422 too_wide`.
+Narrow the bounds or omit them to count the whole dataset. See
+[aggregate limits](https://docs.getgeolens.com/guides/sdk/mcp/#using-aggregate).
+
+The unreleased 1.38 [MCP server](https://docs.getgeolens.com/guides/sdk/mcp/)
+reports an older GeoLens server's marked estimate as `numberMatchedEstimate`.
+The 1.38 GeoLens items route returns an exact `numberMatched`.
 
 The version pin will go stale, and that is the trade. Without it, `uvx geolens-mcp` resolves the
 latest release on every run, so the server can change under a session you have not touched. With

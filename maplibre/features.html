@@ -39,155 +39,162 @@
   <p>MTA via data.ny.gov · datasets <a href="https://demo.getgeolens.com/datasets/39e1319e-54ad-4431-9efc-f5eef7910fdb">lines</a>, <a href="https://demo.getgeolens.com/datasets/4e7cba4c-4caa-4609-b5c4-3c6cd252697c">stations</a> · bigger collections: <a href="features-viewport.html">viewport loader</a> · <a href="../index.html">gallery</a> · <a href="https://github.com/geolens-io/geolens">GeoLens on GitHub</a> · <a href="https://github.com/geolens-io/geolens-examples/blob/main/maplibre/features.html">source</a></p>
 </div>
 <script type="module">
-  // MapLibre GL JS 6 ships as ES modules only, so this page script is a
-  // module and imports the library; there is no `maplibregl` global.
-  import * as maplibregl from "https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs";
-
-  // MapLibre 6 draws with WebGL2 only. Without it the Map constructor throws
-  // GPUInitializationError, and nothing on the page would say why the map is
-  // missing.
-  addEventListener("error", ({ error }) => {
-    if (!(error instanceof maplibregl.GPUInitializationError)) return;
-    const line = document.getElementById("status");
-    line.hidden = false;
-    line.className = "err";
-    line.textContent = "This map needs WebGL2, which this browser did not provide. Check that hardware acceleration is on.";
-  });
-
-  // Point this at your own GeoLens instance to use your data. The demo is
-  // anonymous; a private dataset takes an X-Api-Key header, which MapLibre
-  // can attach through its transformRequest option. Keep the key out of the
-  // URL. See "Authenticating against your own instance" in the README.
-  //
-  // The items URLs below pull every feature in one request and hold it all
-  // in memory. That suits these small layers and breaks down on a large
-  // one; "OGC API Features or vector tiles" in the README says when to
-  // switch.
-  const GEOLENS = "https://demo.getgeolens.com";
-
-  // GeoLens serves OGC API Features; the items endpoint returns GeoJSON,
-  // which MapLibre consumes directly as a geojson source. List your
-  // collections at /api/collections and substitute the IDs below.
-  const LINES = "39e1319e-54ad-4431-9efc-f5eef7910fdb";    // NYC Subway Lines
-  const STATIONS = "4e7cba4c-4caa-4609-b5c4-3c6cd252697c"; // NYC Subway Stations
-
-  // `limit` is a page size, not a total, and the server clamps it to an admin
-  // ceiling (ogc_items_max_page_size: 5000 by default from GeoLens v1.32.0,
-  // 1000 before it). Both collections here fit in one page, so nothing is cut. For a collection that does not, see
-  // features-viewport.html, which pages by bbox and follows the rel=next link.
-  const items = (id) => `${GEOLENS}/api/collections/${id}/items?limit=2000`;
-
-  const map = new maplibregl.Map({
-    container: "map",
-    center: [-73.98, 40.73], // NYC
-    zoom: 11,
-    style: {
-      version: 8,
-      sources: {
-        lines: { type: "geojson", data: items(LINES) },
-        stations: { type: "geojson", data: items(STATIONS) },
-      },
-      layers: [
-        { id: "bg", type: "background", paint: { "background-color": "#101418" } },
-        {
-          id: "subway-lines",
-          type: "line",
-          source: "lines",
-          paint: { "line-color": "#4da3ff", "line-width": 2 },
-        },
-        {
-          id: "subway-stations",
-          type: "circle",
-          source: "stations",
-          paint: {
-            "circle-radius": 3.5,
-            "circle-color": "#ffd166",
-            "circle-stroke-color": "#101418",
-            "circle-stroke-width": 1,
-          },
-        },
-      ],
-    },
-  });
-
-  // Features arrive as real GeoJSON, so identify is a client-side lookup —
-  // no server round-trip, no GetFeatureInfo.
-  function showStation(props, lngLat) {
-    const content = document.createElement("div");
-    const heading = document.createElement("h2");
-    heading.textContent = props.stop_name;
-    const pre = document.createElement("pre");
-    pre.tabIndex = 0;
-    pre.textContent = JSON.stringify(props, null, 2);
-    content.append(heading, `Daytime routes: ${props.daytime_routes}`, pre);
-    const popup = new maplibregl.Popup({ className: "station" })
-      .setLngLat(lngLat)
-      .setDOMContent(content)
-      .addTo(map);
-    popup.getElement().addEventListener("keydown", (event) => {
-      if (event.key === "Escape") popup.remove();
-    });
-    return popup;
-  }
-
-  map.on("click", "subway-stations", (e) => showStation(e.features[0].properties, e.lngLat));
-
-  // A canvas click is unreachable from the keyboard, so the same details open
-  // from a native <select>, which gives arrow-key and type-ahead navigation
-  // for free. It fills once the stations source has loaded, from the data the
-  // map already holds.
-  const picker = document.getElementById("station-picker");
-  map.on("sourcedata", async function fill(e) {
-    if (e.sourceId !== "stations" || !e.isSourceLoaded) return;
-    map.off("sourcedata", fill);
-    const { features } = await map.getSource("stations").getData();
-    features.sort((a, b) => a.properties.stop_name.localeCompare(b.properties.stop_name));
-    picker.replaceChildren(new Option("Choose a station"), ...features.map((f, i) =>
-      new Option(`${f.properties.stop_name} (${f.properties.daytime_routes})`, i)));
-    picker.disabled = false;
-    let selected;
-    picker.onchange = () => {
-      selected?.remove();
-      const f = features[picker.value];
-      if (!f) return;
-      const lngLat = f.geometry.coordinates[0];
-      map.easeTo({ center: lngLat, zoom: Math.max(map.getZoom(), 14) });
-      selected = showStation(f.properties, lngLat);
-      selected.on("close", () => {
-        selected = null;
-        if (document.activeElement === document.body) picker.focus();
-      });
-    };
-  });
-
-  map.addControl(new maplibregl.NavigationControl());
-
-  // Clear the line when data actually arrives, rather than when the map goes
-  // idle. MapLibre raises this event only for a tile that came back, so it also
-  // works as the recovery signal: a transient failure cannot latch red over a
-  // map that has since recovered.
-  // Readiness is per source, not per page. A tile from `lines` says nothing
-  // about whether `stations` arrived, so clearing on any source's data would
-  // report success with a layer missing from the map.
   const status = document.getElementById("status");
-  const SOURCES = ["lines", "stations"];
-  const arrived = new Set();
+  const picker = document.getElementById("station-picker");
 
-  map.on("data", (e) => {
-    if (!e.tile || !SOURCES.includes(e.sourceId)) return;
-    arrived.add(e.sourceId);
-    if (arrived.size < SOURCES.length) return;
-    status.className = "";
-    status.hidden = true;
-  });
+  // A static import would stop the entire script before it could update the HUD.
+  let maplibregl;
+  try {
+    maplibregl = await import("https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs");
 
-  map.on("error", (e) => {
-    arrived.delete(e.sourceId); // it has to arrive again before this clears
+    // Point this at your own GeoLens instance to use your data. The demo is
+    // anonymous; a private dataset takes an X-Api-Key header, which MapLibre
+    // can attach through its transformRequest option. Keep the key out of the
+    // URL. See "Authenticating against your own instance" in the README.
+    //
+    // The items URLs below pull every feature in one request and hold it all
+    // in memory. That suits these small layers and breaks down on a large
+    // one; "OGC API Features or vector tiles" in the README says when to
+    // switch.
+    const GEOLENS = "https://demo.getgeolens.com";
+
+    // GeoLens serves OGC API Features; the items endpoint returns GeoJSON,
+    // which MapLibre consumes directly as a geojson source. List your
+    // collections at /api/collections and substitute the IDs below.
+    const LINES = "39e1319e-54ad-4431-9efc-f5eef7910fdb";    // NYC Subway Lines
+    const STATIONS = "4e7cba4c-4caa-4609-b5c4-3c6cd252697c"; // NYC Subway Stations
+
+    // `limit` is a page size, not a total, and the server clamps it to an admin
+    // ceiling (ogc_items_max_page_size: 5000 by default from GeoLens v1.32.0,
+    // 1000 before it). Both collections here fit in one page, so nothing is cut. For a collection that does not, see
+    // features-viewport.html, which pages by bbox and follows the rel=next link.
+    const items = (id) => `${GEOLENS}/api/collections/${id}/items?limit=2000`;
+
+    const map = new maplibregl.Map({
+      container: "map",
+      center: [-73.98, 40.73], // NYC
+      zoom: 11,
+      style: {
+        version: 8,
+        sources: {
+          lines: { type: "geojson", data: items(LINES) },
+          stations: { type: "geojson", data: items(STATIONS) },
+        },
+        layers: [
+          { id: "bg", type: "background", paint: { "background-color": "#101418" } },
+          {
+            id: "subway-lines",
+            type: "line",
+            source: "lines",
+            paint: { "line-color": "#4da3ff", "line-width": 2 },
+          },
+          {
+            id: "subway-stations",
+            type: "circle",
+            source: "stations",
+            paint: {
+              "circle-radius": 3.5,
+              "circle-color": "#ffd166",
+              "circle-stroke-color": "#101418",
+              "circle-stroke-width": 1,
+            },
+          },
+        ],
+      },
+    });
+
+    // Features arrive as real GeoJSON, so identify is a client-side lookup —
+    // no server round-trip, no GetFeatureInfo.
+    function showStation(props, lngLat) {
+      const content = document.createElement("div");
+      const heading = document.createElement("h2");
+      heading.textContent = props.stop_name;
+      const pre = document.createElement("pre");
+      pre.tabIndex = 0;
+      pre.textContent = JSON.stringify(props, null, 2);
+      content.append(heading, `Daytime routes: ${props.daytime_routes}`, pre);
+      const popup = new maplibregl.Popup({ className: "station" })
+        .setLngLat(lngLat)
+        .setDOMContent(content)
+        .addTo(map);
+      popup.getElement().addEventListener("keydown", (event) => {
+        if (event.key === "Escape") popup.remove();
+      });
+      return popup;
+    }
+
+    map.on("click", "subway-stations", (e) => showStation(e.features[0].properties, e.lngLat));
+
+    // A canvas click is unreachable from the keyboard, so the same details open
+    // from a native <select>, which gives arrow-key and type-ahead navigation
+    // for free. It fills once the stations source has loaded, from the data the
+    // map already holds.
+    map.on("sourcedata", async function fill(e) {
+      if (e.sourceId !== "stations" || !e.isSourceLoaded) return;
+      map.off("sourcedata", fill);
+      const { features } = await map.getSource("stations").getData();
+      features.sort((a, b) => a.properties.stop_name.localeCompare(b.properties.stop_name));
+      picker.replaceChildren(new Option("Choose a station"), ...features.map((f, i) =>
+        new Option(`${f.properties.stop_name} (${f.properties.daytime_routes})`, i)));
+      picker.disabled = false;
+      let selected;
+      picker.onchange = () => {
+        selected?.remove();
+        const f = features[picker.value];
+        if (!f) return;
+        const lngLat = f.geometry.coordinates[0];
+        map.easeTo({ center: lngLat, zoom: Math.max(map.getZoom(), 14) });
+        selected = showStation(f.properties, lngLat);
+        selected.on("close", () => {
+          selected = null;
+          if (document.activeElement === document.body) picker.focus();
+        });
+      };
+    });
+
+    map.addControl(new maplibregl.NavigationControl());
+
+    // Clear the line when data actually arrives, rather than when the map goes
+    // idle. MapLibre raises this event only for a tile that came back, so it also
+    // works as the recovery signal: a transient failure cannot latch red over a
+    // map that has since recovered.
+    // Readiness is per source, not per page. A tile from `lines` says nothing
+    // about whether `stations` arrived, so clearing on any source's data would
+    // report success with a layer missing from the map.
+    const SOURCES = ["lines", "stations"];
+    const arrived = new Set();
+
+    map.on("data", (e) => {
+      if (!e.tile || !SOURCES.includes(e.sourceId)) return;
+      arrived.add(e.sourceId);
+      if (arrived.size < SOURCES.length) return;
+      status.className = "";
+      status.hidden = true;
+    });
+
+    map.on("error", (e) => {
+      arrived.delete(e.sourceId); // it has to arrive again before this clears
+      if (e.sourceId === "stations" && picker.disabled) {
+        picker.replaceChildren(new Option("Stations unavailable"));
+      }
+      status.hidden = false;
+      status.className = "err";
+      status.textContent = `Could not load features from ${GEOLENS} — ${e.error?.message ?? "request failed"}. Check the dataset ID, access permissions and cross-origin settings: https://docs.getgeolens.com/guides/api/auth/`;
+      console.error("GeoLens request failed:", e.error ?? e);
+    });
+  } catch (error) {
+    if (!maplibregl) {
+      status.textContent = "Could not load MapLibre. Check your connection and reload the page.";
+    } else if (error instanceof maplibregl.GPUInitializationError) {
+      status.textContent = "This map needs WebGL2, which this browser did not provide. Check that hardware acceleration is on.";
+    } else {
+      throw error;
+    }
     status.hidden = false;
     status.className = "err";
-    status.textContent = `Could not load features from ${GEOLENS} — ${e.error?.message ?? "request failed"}. Check the dataset ID, access permissions and cross-origin settings: https://docs.getgeolens.com/guides/api/auth/`;
-    console.error("GeoLens request failed:", e.error ?? e);
-  });
+    picker.replaceChildren(new Option("Stations unavailable"));
+    console.error(error);
+  }
 </script>
 </body>
 </html>
