@@ -128,17 +128,38 @@ try {
     contentType: "text/html",
     body: '<iframe title="Preview" src="' + url + '"></iframe>',
   }));
-  await page.goto(host);
   const frame = page.frameLocator("iframe");
-  assert.ok(await frame.locator("#links").isVisible(), "Unrelated frames need navigation");
-  await page.evaluate(origin => {
-    const frame = document.querySelector("iframe");
-    window.addEventListener("message", event => {
-      if (event.origin === origin && event.source === frame.contentWindow) window.reply = event.data;
-    });
-    frame.contentWindow.postMessage("geolens-example:dialog", origin);
-  }, new URL(url).origin);
-  await frame.locator("#links").waitFor({ state: "hidden", timeout: 5000 });
+  async function connectDialog(expected) {
+    assert.ok(await frame.locator("#links").isVisible(), "Unrelated frames need navigation");
+    await page.evaluate(origin => {
+      const frame = document.querySelector("iframe");
+      window.addEventListener("message", event => {
+        if (event.origin === origin && event.source === frame.contentWindow) window.reply = event.data;
+      });
+      frame.contentWindow.postMessage("geolens-example:dialog", origin);
+    }, new URL(url).origin);
+    await frame.locator("#links").waitFor({ state: "hidden", timeout: 5000 });
+    await page.waitForFunction(reply => window.reply === reply, expected, { timeout: 10000 });
+  }
+
+  await page.route("**/maplibre-gl.mjs", route => route.abort(), { times: 1 });
+  await page.goto(host);
+  await frame.locator("#status.err").waitFor({ timeout: 5000 });
+  assert.match(await frame.locator("#status").textContent(), /MapLibre/);
+  assert.ok(await frame.getByRole("link", { name: "Gallery" }).isVisible());
+  await connectDialog("geolens-example:unavailable");
+
+  await page.route("**/api/maps/*/style.json", route =>
+    route.fulfill({ status: 503, headers }), { times: 1 });
+  await page.reload();
+  await frame.locator("#status.err").waitFor({ timeout: 5000 });
+  assert.match(await frame.locator("#status").textContent(), /saved style/);
+  await connectDialog("geolens-example:unavailable");
+
+  await page.reload();
+  await connectDialog("geolens-example:ready");
+  assert.equal(await frame.locator("#status").textContent(), "");
+  console.log("Saved map import failure, unavailable style and recovery passed");
   await frame.getByRole("button", { name: "Zoom in" }).press("Escape", { timeout: 5000 });
   await page.waitForFunction(() => window.reply === "geolens-example:close", undefined, { timeout: 5000 });
   console.log("Escape from a map control reached its enclosing dialog");

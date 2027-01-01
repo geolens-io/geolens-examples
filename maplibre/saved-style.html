@@ -37,15 +37,25 @@
   <p id="building" role="status"></p>
   <p id="links"><a href="https://demo.getgeolens.com/maps/146eddc1-30af-4c8e-aa6f-a6569e663823">Original map</a> · <a href="../index.html">Gallery</a> · <a href="https://github.com/geolens-io/geolens">GeoLens on GitHub</a> · <a href="https://github.com/geolens-io/geolens-examples/blob/main/maplibre/saved-style.html">Source</a></p>
 </div>
-<script>
+<script type="module">
+  const GEOLENS = "https://demo.getgeolens.com";
+  const MAP_ID = "146eddc1-30af-4c8e-aa6f-a6569e663823";
+
+  // The map can finish loading before its parent identifies the dialog.
+  let host, outcome;
+  function report(message) {
+    outcome = message;
+    if (host) window.parent.postMessage(message, host);
+  }
+
   // Escape inside a map iframe cannot reach its enclosing dialog.
   if (window.parent !== window) {
-    let host;
     window.addEventListener("message", (event) => {
       if (event.source !== window.parent || event.data !== "geolens-example:dialog") return;
       if (!/^https?:\/\//.test(event.origin)) return;
       host = event.origin;
       document.getElementById("links").hidden = true;
+      if (outcome) report(outcome);
     });
     document.addEventListener("keydown", (event) => {
       if (host && event.key === "Escape" && !event.defaultPrevented) {
@@ -53,12 +63,6 @@
       }
     });
   }
-</script>
-<script type="module">
-  import * as maplibregl from "https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs";
-
-  const GEOLENS = "https://demo.getgeolens.com";
-  const MAP_ID = "146eddc1-30af-4c8e-aa6f-a6569e663823";
 
   const status = document.getElementById("status");
   function fail(message) {
@@ -67,7 +71,9 @@
     console.error(message);
   }
 
+  let maplibregl;
   try {
+    maplibregl = await import("https://unpkg.com/maplibre-gl@6.17.0/dist/maplibre-gl.mjs");
     // Let MapLibre fetch the style on each load so the signed tile URLs are fresh.
     // https://docs.getgeolens.com/guides/user/exports/#maplibre-gl-js
     const map = new maplibregl.Map({
@@ -104,6 +110,7 @@
     // failure has no matching tile and must survive later tile successes.
     const failedTiles = new Set();
     let resourceFailed = false;
+    let loaded = false;
     function tileKey({ sourceId, tile }) {
       const coord = tile?.tileID?.canonical;
       return sourceId && coord ? `${sourceId}/${coord.z}/${coord.x}/${coord.y}` : null;
@@ -117,12 +124,18 @@
       canvas.addEventListener("keydown", event => {
         if (event.key === "Enter") inspect([canvas.clientWidth / 2, canvas.clientHeight / 2]);
       });
-      if (!status.classList.contains("err")) status.textContent = "";
+      loaded = true;
+      if (!resourceFailed && !failedTiles.size) {
+        status.textContent = "";
+        report("geolens-example:ready");
+      }
     });
     map.on("error", (event) => {
       const key = tileKey(event);
       if (key) failedTiles.add(key);
       else resourceFailed = true;
+      // Keep a working map visible if a later pan hits a missing tile.
+      if (!loaded && !outcome) report("geolens-example:unavailable");
       fail("Could not load the saved style or one of its resources. Reload for fresh tile URLs and check that the map is public.");
     });
     map.on("sourcedata", (event) => {
@@ -130,11 +143,20 @@
       if (!failedTiles.size && !resourceFailed) {
         status.className = "";
         status.textContent = "";
+        if (loaded && outcome === "geolens-example:unavailable") report("geolens-example:ready");
       }
     });
   } catch (error) {
-    if (!(error instanceof maplibregl.GPUInitializationError)) throw error;
-    fail("This map needs WebGL2. Check that hardware acceleration is on.");
+    if (!maplibregl) {
+      fail("Could not load MapLibre. Check your connection and reload the page.");
+    } else if (error instanceof maplibregl.GPUInitializationError) {
+      fail("This map needs WebGL2. Check that hardware acceleration is on.");
+    } else {
+      throw error;
+    }
+    console.error(error);
+    document.getElementById("hint").hidden = true;
+    report("geolens-example:unavailable");
   }
 </script>
 </body>

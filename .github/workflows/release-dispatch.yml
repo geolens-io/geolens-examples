@@ -150,9 +150,9 @@ jobs:
           since = os.environ.get("MAIN_PINNED") or pinned
           notes = f"https://github.com/geolens-io/geolens/releases/tag/v{released}"
           lines = [
-              f"GeoLens [{released}]({notes}) is out, and the public demo is redeployed from it.",
+              f"GeoLens [{released}]({notes}) is out.",
               f"This moves every client pin from {since} (what `main` pins) to {released}.",
-              "`ci/check-pins.py --bump` rewrote the files below, which are the ones its patterns",
+              "The pin updater in `ci/check-pins.py` rewrote the files below, which are the ones its patterns",
               "match. Once all four packages are available and the demo is healthy at that version,",
               "the release workflow dispatches **Verify examples** on this branch. Each further",
               "push to this pull request runs all three browsers and the Python, notebook, MCP and CLI checks.",
@@ -162,6 +162,8 @@ jobs:
               "- [ ] Read the [CHANGELOG](https://github.com/geolens-io/geolens/blob/main/CHANGELOG.md)",
               f"      entries after {since}, up to {released}, for anything an example, a README or a",
               "      comment claims, and fix it on this branch (AGENTS.md, rule 5).",
+              "- [ ] Update any README that still calls a shipped version unreleased.",
+              "      Run `uv run ci/check-pins.py` to find the affected lines.",
               "- [ ] Re-date the lines that record a verification run: the *Pinned versions*",
               "      sections of `python/README.md` and `typescript/README.md`, the `note` in",
               "      `ci/fixtures.json`, and the capture line of the transcript in `mcp/README.md`",

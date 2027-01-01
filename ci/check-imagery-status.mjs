@@ -35,6 +35,7 @@
 //   PAGE=maplibre/imagery.html              page under test; point it at a
 //                                           pre-fix copy to confirm this file
 //                                           still fails against one
+import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
 const BASE = process.env.BASE ?? "http://localhost:8000";
@@ -47,6 +48,25 @@ const CORS = { "access-control-allow-origin": "*", "content-type": "application/
 
 const browser = await chromium.launch();
 const failures = [];
+
+const page = await browser.newPage();
+page.setDefaultTimeout(15000);
+await page.route("**/maplibre-gl.mjs", route => route.abort(), { times: 1 });
+await page.route(PROBE, route => route.fulfill({ headers: CORS, json: { links: [] } }));
+await page.route(TILES, route => route.fulfill({ status: 204, headers: CORS }));
+await page.goto(`${BASE}/${PAGE}`);
+const status = page.locator("#status.err");
+await status.waitFor();
+assert.match(await status.innerText(), /MapLibre.*reload/i);
+assert.ok(await page.locator("#retry").isHidden());
+for (const name of ["dataset", "gallery", "source"]) {
+  assert.ok(await page.getByRole("link", { name, exact: true }).isVisible());
+}
+await page.reload();
+await page.locator(".maplibregl-canvas").waitFor();
+await page.locator("#status").waitFor({ state: "hidden" });
+await page.close();
+console.log("Terrain map import failure and recovery passed");
 
 // `tiles: "hang"` holds the tile requests open so the catalog message is still
 // on screen when we read it. Aborting them instead would raise a MapLibre

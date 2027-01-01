@@ -2,24 +2,15 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""Check that every GeoLens client pin in this repo agrees, and say so when the
-demo has moved past them.
+"""Check GeoLens client pins against each other and the public demo.
 
-The same version string is copied into a PEP 723 header, an esm.sh import, a
-Claude Desktop config, three READMEs and the landing page, so the failure mode
-is one of them getting bumped and the rest quietly staying behind. This greps
-for all of them rather than reading a list, because a pin nobody remembered to
-register is exactly the one that goes stale.
+Fail on missing or conflicting pins, pins the workflow cannot change, and
+README notices that still call the pinned release or an older one unreleased.
+A newer demo triggers a warning until the examples catch up.
 
-Disagreeing pins fail the build. A demo that is ahead only warns: the demo
-upgrading is not a regression in this repo, it is a note that someone should
-bump the pins and re-run the examples against the new release.
-
-`--bump X.Y.Z` rewrites every pin this script can see to that version and then
-runs the same check, so the bump and the check can never disagree about what a
-pin is. The release dispatch workflow uses it to open the pin-bump pull request,
-with a token that may not change anything under .github/workflows, which is why
-a pin there fails this check.
+The CLI rewrites pins before checking them. A failed check leaves the edits
+in place for review. The release workflow calls bump() directly so a README
+that needs updating does not prevent the pin branch from opening.
 
 Run with: uv run ci/check-pins.py [--bump X.Y.Z]
 """
@@ -109,6 +100,26 @@ def bump(version: str) -> list[str]:
     return changed
 
 
+def parts(version: str) -> tuple[int, ...]:
+    return tuple(int(n) for n in version.split("."))
+
+
+def stale_notices(pinned: str) -> list[str]:
+    """Locate README notices that still describe a shipped version as unreleased."""
+    version = r"\bv?(\d+\.\d+(?:\.\d+)?)\b"
+    notice = re.compile(rf"\bunreleased\s+{version}|{version}\s+\(unreleased\)", re.IGNORECASE)
+    stale = []
+    for path in scanned():
+        if path.name != "README.md":
+            continue
+        text = path.read_text(encoding="utf-8")
+        for match in notice.finditer(text):
+            if parts(match[1] or match[2]) <= parts(pinned):
+                line = text.count("\n", 0, match.start()) + 1
+                stale.append(f"{path.relative_to(REPO)}:{line}  {match[0]}")
+    return stale
+
+
 def demo_version() -> str | None:
     """What the demo reports it is running, or None if it could not be read."""
     # The demo sits behind a CDN that answers the default urllib agent with 403,
@@ -160,15 +171,19 @@ def main() -> int:
         return 1
     pinned = versions.pop()
 
+    stale = stale_notices(pinned)
+    if stale:
+        print(f"FAIL: update unreleased notices for versions at or before {pinned}:")
+        for location in stale:
+            print(f"  {location}")
+        return 1
+
     demo = demo_version()
     if demo is None:
         return 0
     if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", demo) is None:
         print(f"WARNING: demo reports version {demo!r}, which is not X.Y.Z; not compared")
         return 0
-
-    def parts(version: str) -> tuple[int, ...]:
-        return tuple(int(n) for n in version.split("."))
 
     if parts(demo) > parts(pinned):
         print(f"\nWARNING: the demo runs {demo}, this repo pins {pinned}. Bump the pins.")

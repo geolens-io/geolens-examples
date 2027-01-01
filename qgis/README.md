@@ -206,7 +206,5 @@ Set `QGIS_PREFIX_PATH` if your QGIS is somewhere other than an app bundle under 
 
 ## Publishing a map into GeoLens
 
-This example reads GeoLens from QGIS. Going the other way, sending datasets and a styled map from
-a desktop GIS into GeoLens, follows the [publish
-contract](https://docs.getgeolens.com/guides/api/publishing-from-desktop-gis/). There is no QGIS
-plugin for it yet.
+This example reads public layers in QGIS without a plugin. To send datasets and a styled map to
+GeoLens, see the [desktop publishing guide](https://docs.getgeolens.com/guides/api/publishing-from-desktop-gis/).

@@ -166,13 +166,14 @@ matched a 3D Tiles dataset, which has no geometry type or feature count:
     "geometry_type": "MULTIPOINT", "feature_count": 496, … } }
 ```
 
-The trust fields (`source_health`, `source_health_detail`, `last_checked_at`, `last_refreshed_at`)
-ride along on every record. Search does not probe sources, so `source_health` reads `unknown` here
-and `last_checked_at` is null; `get_dataset_schema` is where the trust metadata is filled in.
+`search_datasets` returns the source status recorded in the catalog without running a fresh check.
+In this search, `source_health` was `unknown` and `last_checked_at` was null. Other results can
+include a previous check's status and timestamp. Use `get_dataset_schema` for more detail, including
+`source_health_detail` and `last_refreshed_at` when available.
 
-`get_dataset_schema` on the subway dataset. Note `srid` and `table_name`, and that `column_info`
-carries optional slots (`semantic_role`, `domain_type`, `sample_values`, `stats`, `source_name`) that
-are null unless the instance has profiled the dataset:
+For NYC Subway Lines, `get_dataset_schema` returned `srid` 4326 and the `table_name`
+`nyc_subway_lines_mta`. In this sample, both `column_info` entries have null values for the optional
+fields `semantic_role`, `domain_type`, `sample_values`, `stats` and `source_name`.
 
 ```json
 { "title": "NYC Subway Lines (MTA)", "geometry_type": "MULTILINESTRING",
