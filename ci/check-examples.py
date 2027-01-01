@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #     "duckdb==2.0.0",
-#     "geolens==1.37.0",
+#     "geolens==1.38.0",
 #     "geopandas==1.1.4",
 #     "httpx==0.28.1",
 #     "leafmap==0.63.1",
