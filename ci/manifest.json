@@ -51,6 +51,7 @@
       "/api/collections/4e7cba4c-4caa-4609-b5c4-3c6cd252697c/items"
     ],
     "minDataResponses": 2,
+    "cropFraction": 0.35,
     "requireColors": [
       "#4da3ff",
       "#ffd166"

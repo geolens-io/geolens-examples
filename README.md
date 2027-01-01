@@ -50,7 +50,7 @@ Select a task to see the source code. **Live** opens the working example.
 
 | Tool | Task and source | Run it |
 | --- | --- | --- |
-| MapLibre | [Choose a station and inspect its GeoJSON](maplibre/features.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/features.html) |
+| MapLibre | [Inspect station GeoJSON by keyboard and open the sharing guide](maplibre/features.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/features.html) |
 | MapLibre | [Load the visible area and zoom out to clusters](maplibre/features-viewport.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/features-viewport.html) |
 | MapLibre | [Load a saved style and inspect Manhattan building heights](maplibre/saved-style.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/saved-style.html) |
 | MapLibre | [Draw vector tiles from PostGIS](maplibre/vector-tiles.html) | [Live](https://geolens-io.github.io/geolens-examples/maplibre/vector-tiles.html) |

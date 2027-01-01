@@ -13,13 +13,27 @@
     #hud h1 { display: inline; margin: 0; font-size: inherit; }
     #hud p { margin: 3px 0 0; font-size: 12px; color: #93a1b0; }
     #hud a { color: #4da3ff; }
+    #hud .lesson { display: inline-block; line-height: 36px; }
     #hud .err { color: #ff9d9d; }
     #hud label { display: block; margin-top: 6px; font-size: 12px; color: #93a1b0; }
     #hud select { display: block; width: 100%; min-height: 36px; margin-top: 2px; }
     .station h2 { margin: 0 24px 0 0; font-size: 16px; }
     .station pre { margin: 8px 0 0; max-height: 23vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
     .station .maplibregl-popup-close-button { width: 28px; height: 28px; font-size: 18px; }
+    @media (max-height: 480px) {
+      #hud { box-sizing: border-box; max-height: 50vh; overflow: auto; }
+      /* A centered station can sit under the HUD. Keep its details above the
+         picker and leave room for the map controls on the right. */
+      .station { top: 8px; left: 8px; right: 56px; max-width: 360px !important; transform: none !important; }
+      .station .maplibregl-popup-tip { display: none; }
+      /* Let the focused JSON scroll without moving the name or close button. */
+      .station .maplibregl-popup-content { display: flex; box-sizing: border-box; max-height: calc(50vh - 52px); padding: 6px 8px; }
+      .station .maplibregl-popup-content > div { display: flex; flex-direction: column; min-width: 0; }
+      .station h2 { font-size: 14px; line-height: 18px; }
+      .station pre { margin-top: 4px; min-height: 1lh; }
+    }
   </style>
+  <noscript><style>#status, #hud label { display: none; }</style></noscript>
   <script type="importmap">
     {
       "integrity": {
@@ -32,10 +46,12 @@
 <div id="map"></div>
 <div id="hud">
   <h1>MapLibre GL JS — OGC API Features</h1>
+  <noscript><p>Enable JavaScript to explore subway stations.</p></noscript>
   <p id="status" role="status">Loading NYC subway lines and stations from the GeoLens demo…</p>
   <label>Station details without a mouse
     <select id="station-picker" disabled><option>Loading stations…</option></select>
   </label>
+  <p><a class="lesson" href="https://docs.getgeolens.com/guides/quickstart/first-map/">Share your own layer</a> on your team’s GeoLens site.</p>
   <p>MTA via data.ny.gov · datasets <a href="https://demo.getgeolens.com/datasets/39e1319e-54ad-4431-9efc-f5eef7910fdb">lines</a>, <a href="https://demo.getgeolens.com/datasets/4e7cba4c-4caa-4609-b5c4-3c6cd252697c">stations</a> · bigger collections: <a href="features-viewport.html">viewport loader</a> · <a href="../index.html">gallery</a> · <a href="https://github.com/geolens-io/geolens">GeoLens on GitHub</a> · <a href="https://github.com/geolens-io/geolens-examples/blob/main/maplibre/features.html">source</a></p>
 </div>
 <script type="module">
@@ -109,10 +125,12 @@
       const content = document.createElement("div");
       const heading = document.createElement("h2");
       heading.textContent = props.stop_name;
+      const routes = document.createElement("span");
+      routes.textContent = `Daytime routes: ${props.daytime_routes}`;
       const pre = document.createElement("pre");
       pre.tabIndex = 0;
       pre.textContent = JSON.stringify(props, null, 2);
-      content.append(heading, `Daytime routes: ${props.daytime_routes}`, pre);
+      content.append(heading, routes, pre);
       const popup = new maplibregl.Popup({ className: "station" })
         .setLngLat(lngLat)
         .setDOMContent(content)
@@ -174,13 +192,15 @@
 
     map.on("error", (e) => {
       arrived.delete(e.sourceId); // it has to arrive again before this clears
-      if (e.sourceId === "stations" && picker.disabled) {
+      if (picker.disabled && (!e.sourceId || e.sourceId === "stations")) {
         picker.replaceChildren(new Option("Stations unavailable"));
       }
       status.hidden = false;
       status.className = "err";
-      status.textContent = `Could not load features from ${GEOLENS} — ${e.error?.message ?? "request failed"}. Check the dataset ID, access permissions and cross-origin settings: https://docs.getgeolens.com/guides/api/auth/`;
-      console.error("GeoLens request failed:", e.error ?? e);
+      status.textContent = e.sourceId
+        ? `Could not load features from ${GEOLENS} — ${e.error?.message ?? "request failed"}. Check the dataset ID, access permissions and cross-origin settings: https://docs.getgeolens.com/guides/api/auth/`
+        : "Could not load the map. Reload the page to try again.";
+      console.error(e.sourceId ? "GeoLens request failed:" : "Map error:", e.error ?? e);
     });
   } catch (error) {
     if (!maplibregl) {
