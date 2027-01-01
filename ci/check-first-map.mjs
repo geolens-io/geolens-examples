@@ -27,7 +27,7 @@ try {
     "https://docs.getgeolens.com/guides/quickstart/install/",
   ]);
   await plain.setViewportSize({ width: 568, height: 288 });
-  await plain.goto(`${base}/maplibre/features.html`, { waitUntil: "domcontentloaded" });
+  await plain.goto(`${base}/maplibre/features.html`);
   const plainTutorial = plain.getByRole("link", { name: "Share your own layer" });
   assert.equal(await plainTutorial.getAttribute("href"), lesson);
   await assertUncovered(plainTutorial, "Share link without JavaScript");
@@ -63,6 +63,19 @@ try {
   await page.reload();
   await status.waitFor();
   assert.match(await status.innerText(), /Could not load features/);
+  assert.ok(await picker.isDisabled());
+  assert.equal(await picker.innerText(), "Stations unavailable");
+
+  await page.route("**/maplibre/features.html", async route => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), "Content-Security-Policy": "worker-src 'none'" },
+    });
+  }, { times: 1 });
+  await page.reload();
+  await status.waitFor();
+  assert.match(await status.innerText(), /Could not load the map.*reload/i);
   assert.ok(await picker.isDisabled());
   assert.equal(await picker.innerText(), "Stations unavailable");
 

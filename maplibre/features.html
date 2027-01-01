@@ -192,13 +192,15 @@
 
     map.on("error", (e) => {
       arrived.delete(e.sourceId); // it has to arrive again before this clears
-      if (e.sourceId === "stations" && picker.disabled) {
+      if (picker.disabled && (!e.sourceId || e.sourceId === "stations")) {
         picker.replaceChildren(new Option("Stations unavailable"));
       }
       status.hidden = false;
       status.className = "err";
-      status.textContent = `Could not load features from ${GEOLENS} — ${e.error?.message ?? "request failed"}. Check the dataset ID, access permissions and cross-origin settings: https://docs.getgeolens.com/guides/api/auth/`;
-      console.error("GeoLens request failed:", e.error ?? e);
+      status.textContent = e.sourceId
+        ? `Could not load features from ${GEOLENS} — ${e.error?.message ?? "request failed"}. Check the dataset ID, access permissions and cross-origin settings: https://docs.getgeolens.com/guides/api/auth/`
+        : "Could not load the map. Reload the page to try again.";
+      console.error(e.sourceId ? "GeoLens request failed:" : "Map error:", e.error ?? e);
     });
   } catch (error) {
     if (!maplibregl) {
