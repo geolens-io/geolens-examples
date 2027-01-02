@@ -88,8 +88,8 @@
   //   /api/tiles/clusters/data.<table_name>/{z}/{x}/{y}.pbf
   // The layer inside is named after the table. A clustered point carries
   // `point_count`; a lone point omits it, so it counts as one. The
-  // route also takes a CQL2 `filter` (the same expression the items `filter`
-  // takes) to cluster only the matching points.
+  // route also takes a `filter` to cluster only the matching points, written
+  // as CQL2 JSON; unlike the items route it does not read CQL2 text.
   const TABLE = "data.meteorite_landings_meteoritical_society";
   const CLUSTER_BELOW_ZOOM = 5;
 
