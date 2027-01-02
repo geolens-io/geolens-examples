@@ -401,7 +401,7 @@ GDAL_HTTP_HEADERS="X-Api-Key: ${GEOLENS_API_KEY:?Set a read-only key}" \
 ## Pinned versions
 
 `analyze.py` pins `geopandas==1.1.4`, `httpx==0.28.1`, `matplotlib==3.11.1`,
-the current releases on 2026-08-28; `sdk-catalog.py` pins `geolens==1.38.0`,
+the current releases on 2026-08-28; `sdk-catalog.py` pins `geolens==1.38.1`,
 the current release, and `geopandas==1.1.4`. `sdk-catalog.py` was re-run
 against the live demo (serving 1.38.0) on 2027-01-01.
 `requires-python = ">=3.11"` comes from matplotlib 3.11, the strictest
